@@ -72,10 +72,9 @@ system:
     kind: molecule
     connectivity:
       rebuild: false
-      bonds:
-        scale: 1.2
-        overrides:
-          O-H: 1.25  # Absolute distance in Å.
+      bond_scale: 1.2
+      bond_overrides:
+        O-H: 1.25  # Absolute distance in Å.
 ```
 
 See the {doc}`BH <bh/operators/index>` and {doc}`GA <operators>` operator guides

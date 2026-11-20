@@ -47,9 +47,9 @@ are recomputed after initial relaxation and every evaluated trial, before
 acceptance and storage. Chain starts reuse their already evaluated tags without
 rebuilding. Other strategies currently reject enabled rebuilding.
 
-`bonds.scale` defaults to `1.2` and multiplies the sum of ASE covalent radii.
+`connectivity.bond_scale` defaults to `1.2` and multiplies the sum of ASE covalent radii.
 A bond exists when its minimum-image distance is at most
-`scale * (radius_i + radius_j)`. `bonds.overrides` supplies absolute thresholds
+`bond_scale * (radius_i + radius_j)`. `connectivity.bond_overrides` supplies absolute thresholds
 in Å for unordered element pairs, replacing the scaled threshold. `O-H` and
 `H-O` are equivalent keys. Scales and thresholds must be finite and positive.
 
