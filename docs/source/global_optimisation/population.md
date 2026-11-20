@@ -101,10 +101,10 @@ system:
   Operators retain these atoms without directly modifying them, but they may move
   during relaxation unless constrained by the runtime.
 
-Active and buffer selections must not overlap, including restored membership.
-Either group can contain atoms fixed by runtime constraints. Operators default
-to active; explicit selections can include buffer but cannot modify environ.
-Search scope and mobility are independent.
+:::{note}
+Active and buffer must not overlap. Operators default to active; supported operators
+can select active, buffer, or both. Runtime constraints control which atoms can move.
+:::
 
 Selections are resolved on initial candidates and retained through calculations,
 snapshot selection, and restart. Moving an atom does not change its role.
