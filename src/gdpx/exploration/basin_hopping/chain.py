@@ -11,7 +11,7 @@ from ase import Atoms
 
 from gdpx.sampling import select_operator
 from gdpx.sampling.geometry import infer_unique_atomic_numbers, prepare_operators
-from gdpx.sampling.fragments import BOND_OPERATORS, fragment_policy_for
+from gdpx.sampling.fragments import BOND_OPERATORS, fragment_policy_for, normalise_fragment_detection
 from gdpx.execution.accepted_state import load_accepted_state, save_accepted_state, load_structure, save_structure
 from gdpx.execution.checkpoint import save_data, load_data, publish_snapshot, read_snapshot, prune_snapshots
 from ..generation import EvaluationStatus
@@ -114,7 +114,7 @@ def finalize_checkpoints(directory):
 
 def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, directory,
                        archive=False, record_trial=None, restart_chains=None, random_streams=None, store_history=True,
-                       on_progress=None, move_logger=None):
+                       on_progress=None, move_logger=None, fragment_detection=None):
     """Advance a generation through round barriers, returning when work is pending.
 
     Pending inputs are durable before submission. Live proposals borrow distinct
@@ -128,7 +128,8 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
     Optional move_logger routes proposal diagnostics and committed outcomes.
     """
     directory.mkdir(parents=True, exist_ok=True)
-    fragment_policy = fragment_policy_for(operators)
+    fragment_detection = normalise_fragment_detection(fragment_detection)
+    fragment_policy = fragment_policy_for(operators, fragment_detection)
     bond_settings = [dict(index=i, version=op.geometry_version, settings=op.as_dict()) for i, op in enumerate(operators)
                      if op.name in BOND_OPERATORS] or None
     # Standalone coordinators use an ASE history database. The engine disables
@@ -150,6 +151,11 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
         rng.bit_generator.state = state["rng"]
         step, states = state["step"], []
         context = state["context"]
+        if normalise_fragment_detection(context.get("fragment_detection")) != fragment_detection:
+            raise ValueError("Incompatible fragment_detection checkpoint settings; start a new run.")
+        grouping = [getattr(op, "use_fragments", True) for op in operators]
+        if context.get("use_fragments", [True] * len(operators)) != grouping:
+            raise ValueError("Incompatible use_fragments checkpoint settings; start a new run.")
         if context.get("bond_change_settings") != bond_settings:
             raise ValueError("Incompatible bond_change checkpoint settings; use the original recipe or start a new run.")
         if random_streams is not None:
@@ -158,9 +164,6 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
         if any(directory.glob('round-*')) or any(directory.glob('pending-*')):
             raise ValueError("Legacy BH checkpoint is not supported; start a new run.")
         atoms = list(starts)
-        if fragment_policy is not None:
-            for frame in atoms:
-                fragment_policy.reconcile(frame)
         step, states = 0, []
         ids = [history_record(a, f'start:{i}') if history is not None else a.info['confid'] for i, a in enumerate(atoms)]
         context = dict(segments=[0] * len(atoms), segment_starts=[a.info.get("confid") for a in atoms],
@@ -168,6 +171,8 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
                        random_states=random_streams.snapshot() if random_streams is not None else {})
         if bond_settings is not None:
             context["bond_change_settings"] = bond_settings
+        context["fragment_detection"] = fragment_detection
+        context["use_fragments"] = [getattr(op, "use_fragments", True) for op in operators]
         _commit(directory, 0, atoms, states, rng, mcsteps, context)
     if move_logger is not None:
         move_logger.write(f"{'resumed' if resumed else 'started'} after committed round {step}")

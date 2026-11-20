@@ -121,6 +121,8 @@ class PopulationBasedExploration(BaseExploration):
         self.random_streams = RandomStreamRegistry(self.random_seed)
         self.rng = self.random_streams.get("engine")
         self.population_config = PopulationConfig(population, rng=self.random_streams.get("population"))
+        if self.population_config.fragment_detection["enabled"] and self.strategy_config["method"] != "basin_hopping":
+            raise ValueError("system.search_units.connectivity.rebuild currently supports only basin_hopping.")
         self.periodic = self.population_config.periodic
         self.preserve_fragments = self.population_config.preserve_fragments
         self.population_comparator = create_population_comparator(
@@ -218,6 +220,9 @@ class PopulationBasedExploration(BaseExploration):
         for key in SHARED_STRATEGY_SETTINGS:
             if key in result:
                 strategy[key] = result.pop(key)
+        from .search_units import serialise_operator_search_units
+        if "operators" in strategy:
+            strategy["operators"] = serialise_operator_search_units(strategy["operators"])
         system = self.population_config.serialise(population)
         reference = getattr(self, "reference_builder_name", "init")
         if reference != "init":

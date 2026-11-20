@@ -81,9 +81,8 @@ class PopulationConfig:
         )
         from .search_space import SearchSpace
         self.search_space = SearchSpace(params.get("search_space"))
-        self.require_tags = False
         self.periodic = self._boolean_setting(params, "periodic", True)
-        self.preserve_fragments = self._boolean_setting(params, "preserve_fragments", True)
+        self._configure_search_units(params)
         self.comparator_config = copy.deepcopy(params.get("comparator", {"method": "interatomic_distance"}))
         thanos = params.get("thanos")
         self.extinct_callbacks = None
@@ -91,6 +90,68 @@ class PopulationConfig:
             configs = [thanos] if isinstance(thanos, Mapping) else thanos
             self.extinct_callbacks = [dispatch_thanos(**copy.deepcopy(c)) for c in configs]
         self.use_extinct = self.extinct_callbacks is not None
+
+    def _configure_search_units(self, params):
+        from .search_units import normalise_search_units
+
+        if "search_units" in params:
+            legacy = {"fragments", "use_fragments", "preserve_fragments", "fragment_detection", "rebuild_tags"} & params.keys()
+            if legacy:
+                raise ValueError("Do not combine system.search_units with legacy settings: " + ", ".join(sorted(legacy)))
+            self.search_units = normalise_search_units(params["search_units"])
+            connectivity = self.search_units["connectivity"]
+            self.use_fragments = self.search_units["kind"] == "molecule"
+            self.preserve_fragments = self.use_fragments
+            self.fragment_detection = dict(enabled=connectivity["rebuild"],
+                bond_ratio=connectivity["bonds"]["scale"],
+                bond_cutoffs=copy.deepcopy(connectivity["bonds"]["overrides"]))
+            self.require_tags = connectivity["rebuild"]
+        else:
+            self._configure_fragments(params)
+            self.search_units = normalise_search_units(dict(
+                kind="molecule" if self.use_fragments else "atom",
+                connectivity=dict(rebuild=self.fragment_detection["enabled"], bonds=dict(
+                    scale=self.fragment_detection["bond_ratio"],
+                    overrides=self.fragment_detection["bond_cutoffs"]))))
+
+    def _configure_fragments(self, params):
+        from gdpx.sampling.fragments import normalise_fragment_detection
+
+        section = params.get("fragments", {})
+        if not isinstance(section, Mapping):
+            raise ValueError("system.fragments must be a mapping.")
+        unknown = section.keys() - {"use_fragments", "rebuild", "bond_ratio", "bond_cutoffs"}
+        if unknown:
+            raise ValueError("Unknown system.fragments settings: " + ", ".join(sorted(unknown)))
+        if "rebuild_tags" in params:
+            raise ValueError("Replace system.rebuild_tags with system.search_units.connectivity.rebuild.")
+        grouping = {key: self._boolean_setting(params, key, True)
+                    for key in ("preserve_fragments", "use_fragments") if key in params}
+        if "use_fragments" in section:
+            value = section["use_fragments"]
+            if not isinstance(value, bool):
+                raise ValueError("system.fragments.use_fragments must be a boolean.")
+            grouping["fragments.use_fragments"] = value
+        if len(set(grouping.values())) > 1:
+            raise ValueError("system.fragments.use_fragments conflicts with a legacy grouping alias.")
+        self.use_fragments = next(iter(grouping.values()), True)
+        self.preserve_fragments = self.use_fragments
+
+        legacy = normalise_fragment_detection(params.get("fragment_detection"))
+        detection = dict(legacy)
+        if "rebuild" in section:
+            if not isinstance(section["rebuild"], bool):
+                raise ValueError("system.fragments.rebuild must be a boolean.")
+            detection["enabled"] = section["rebuild"]
+        detection.update({key: section[key] for key in ("bond_ratio", "bond_cutoffs") if key in section})
+        self.fragment_detection = normalise_fragment_detection(detection)
+        if "fragment_detection" in params and self.fragment_detection != legacy:
+            raise ValueError("system.fragments conflicts with the legacy fragment_detection section.")
+        self.fragments = dict(use_fragments=self.use_fragments,
+                              rebuild=self.fragment_detection["enabled"],
+                              bond_ratio=self.fragment_detection["bond_ratio"],
+                              bond_cutoffs=copy.deepcopy(self.fragment_detection["bond_cutoffs"]))
+        self.require_tags = self.fragments["rebuild"]
 
     def initialise_builders(self, params, streams):
         configs = params.get("builders")
@@ -137,6 +198,9 @@ class PopulationConfig:
 
     def serialise(self, params):
         result = {key: copy.deepcopy(value) for key, value in params.items() if key != "builders"}
+        for key in ("fragments", "use_fragments", "preserve_fragments", "fragment_detection"):
+            result.pop(key, None)
+        result["search_units"] = copy.deepcopy(self.search_units)
         result["retained_size"] = self.retained_size
         result["comparator"] = copy.deepcopy(self.comparator_config)
         result["builders"] = {}
@@ -227,7 +291,7 @@ class PopulationConfig:
                 f"but system.periodic is {self.periodic}."
             )
         if self.require_tags and not atoms.has("tags"):
-            raise ValueError(f"{location} requires explicit ASE tags for population SA; "
+            raise ValueError(f"{location} requires explicit ASE tags for fragment rebuilding or population SA; "
                              "use 0 for substrate and positive tags for searched atoms or fragments.")
         if self.preserve_fragments and not atoms.has("tags"):
             raise ValueError(

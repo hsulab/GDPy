@@ -161,10 +161,22 @@ class BasinHopping(PopulationBasedExploration):
 
         # Parse monte carlo settings
         self.steps_per_chain = steps_per_chain
-        self.operators, self.op_probs = parse_operators(operators)
-        for operator in self.operators:
+        operator_params = copy.deepcopy(operators)
+        from ..population.search_units import pop_operator_search_unit
+        grouping = [pop_operator_search_unit(params, self.population_config.use_fragments)
+                    for params in operator_params]
+        self.population_config.require_tags |= any(grouping)
+        self.operators, self.op_probs = parse_operators(operator_params)
+        for operator, use_fragments in zip(self.operators, grouping):
             operator.search_space = self.population_config.search_space
-        self.fragment_policy = fragment_policy_for(self.operators)
+            operator.use_fragments = use_fragments
+            if not operator.use_fragments and operator.name not in {"rattle", "move", "bounce"}:
+                raise ValueError(f"BH operator {operator.name!r} does not support search_unit_kind=atom.")
+            if not operator.use_fragments:
+                from ase.data import atomic_numbers
+                if any(p not in atomic_numbers for p in operator.particles):
+                    raise ValueError("Atom-wise BH operators require element symbols in particles.")
+        self.fragment_policy = fragment_policy_for(self.operators, self.population_config.fragment_detection)
 
         # Some convergence criteria
         self.convergence = convergence
@@ -388,6 +400,7 @@ class BasinHopping(PopulationBasedExploration):
                     self.rng, gen_wdir / "rounds", archive=self.use_archive, record_trial=record_trial,
                     restart_chains=restart_chains, random_streams=self.random_streams,
                     store_history=False, move_logger=move_logger,
+                    fragment_detection=self.population_config.fragment_detection,
                     on_progress=(getattr(self, "_generation_reporter", None).progress
                                  if getattr(self, "_generation_reporter", None) is not None else None))
             if outcome.status is EvaluationStatus.PENDING:

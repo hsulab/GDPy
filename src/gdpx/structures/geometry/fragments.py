@@ -60,7 +60,7 @@ class FragmentPolicy:
         pair = element_pair(pair)
         return self.bond_cutoffs.get(pair, self.bond_ratio * sum(covalent_radii[atomic_numbers[s]] for s in pair))
 
-    def graph(self, atoms, include_substrate=False):
+    def graph(self, atoms, include_substrate=False, active=None):
         if not atoms.has("tags") or np.any(atoms.get_tags() < 0):
             raise ValueError("bond_change requires nonnegative tags: substrate 0, mobile fragments positive.")
         symbols, tags = atoms.get_chemical_symbols(), atoms.get_tags()
@@ -75,7 +75,9 @@ class FragmentPolicy:
         for i, j, distance in zip(first.tolist(), second.tolist(), distances.tolist()):
             if distance > cutoffs[(symbols[i], symbols[j])]:
                 continue
-            if i == j or (not include_substrate and (tags[i] == 0 or tags[j] == 0)):
+            if active is not None and (not active[i] or not active[j]):
+                continue
+            if i == j or (active is None and not include_substrate and (tags[i] == 0 or tags[j] == 0)):
                 continue
             graph[i].add(j)
             graph[j].add(i)
@@ -89,19 +91,33 @@ class FragmentPolicy:
                 graph[j].add(i)
         return graph, sorted(edges)
 
+    @staticmethod
+    def active_mask(atoms):
+        """Use persisted search membership, independently of tags and freezing."""
+        active = atoms.arrays.get("gdpx_active")
+        if active is None:
+            active = atoms.info.get("data", {}).get("search_space", {}).get("active")
+        if active is None:
+            active = atoms.get_tags() > 0
+        active = np.asarray(active, dtype=bool)
+        if active.shape != (len(atoms),):
+            raise ValueError("Active search membership does not match atom count.")
+        return active
+
     def tags_for(self, atoms, preferred=None):
-        graph, _ = self.graph(atoms)
+        active = self.active_mask(atoms)
+        graph, _ = self.graph(atoms, active=active)
         old = atoms.get_tags()
-        unseen = set(np.flatnonzero(old > 0).tolist())
+        unseen = set(np.flatnonzero(active).tolist())
         groups = []
         while unseen:
             group = sorted(component(graph, min(unseen)))
             groups.append(group)
             unseen.difference_update(group)
-        assigned, used = {}, set()
+        assigned, used = {}, set(old[~active].tolist()) | {0}
         if preferred is not None:
             index, tag = preferred
-            if old[index] > 0:
+            if active[index] and tag > 0 and tag not in used:
                 for number, group in enumerate(groups):
                     if index in group:
                         assigned[number] = int(tag)
@@ -129,7 +145,7 @@ class FragmentPolicy:
         tags = self.tags_for(atoms)
         changed = np.flatnonzero(old != tags)
         atoms.set_tags(tags)
-        _, edges = self.graph(atoms, include_substrate=True)
+        _, edges = self.graph(atoms, active=self.active_mask(atoms))
         record = dict(indices=changed.tolist(), before=old[changed].tolist(), after=tags[changed].tolist(),
                       bonds=[list(pair) for pair in edges if any(tags[i] > 0 for i in pair)])
         atoms.info["fragment_changes"] = record

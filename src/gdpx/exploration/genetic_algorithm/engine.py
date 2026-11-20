@@ -792,10 +792,13 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
             A dict with pairing and mutations.
 
         """
+        from ..population.search_units import pop_operator_search_unit
+
         # --- crossover
-        crossover_params = op_dict.get("crossover", None)
+        crossover_params = copy.deepcopy(op_dict.get("crossover", None))
         if crossover_params is not None:
             self._reject_population_owned_operator_keys(crossover_params, f"operators.{group}.crossover")
+            crossover_fragments = pop_operator_search_unit(crossover_params, self.preserve_fragments)
             crossover_specific = dict(
                 specific_params,
                 search_space=self.population_config.search_space,
@@ -806,7 +809,7 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
                 crossover_params,
                 crossover_specific,
             )
-            self._configure_fragment_policy(pairing, f"operators.{group}.crossover")
+            self._configure_fragment_policy(pairing, f"operators.{group}.crossover", crossover_fragments)
             # For some ase-builtin operators, we manually set allow_variable_composition to False
             # by default. For others, we can set it through the input file.
             if hasattr(pairing, "allow_variable_composition"):
@@ -834,6 +837,7 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
                 if "prob" in mut_params:
                     raise ValueError("Legacy mutation key 'prob' is not supported; use 'probability'.")
                 prob = mut_params.pop("probability", 1.0)
+                mutation_fragments = pop_operator_search_unit(mut_params, self.preserve_fragments)
                 probs.append(prob)
                 specific_params_ = copy.deepcopy(specific_params)
                 specific_params_["rng"] = self.random_streams.get(
@@ -842,7 +846,7 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
                 specific_params_["search_space"] = self.population_config.search_space
                 mut = instantiate_a_genetic_operator("mutation", mut_params, specific_params_)
                 self._configure_fragment_policy(
-                    mut, f"operators.{group}.mutation[{mutation_index}]"
+                    mut, f"operators.{group}.mutation[{mutation_index}]", mutation_fragments
                 )
                 assert "Mutation" in mut.descriptor, f"{mut} must have `Mutation` in its descriptor."
                 mutations.append(mut)
@@ -876,15 +880,18 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
             )
             raise ValueError(f"{path} contains system-owned keys: {details}.")
 
-    def _configure_fragment_policy(self, operator, path: str) -> None:
+    def _configure_fragment_policy(self, operator, path: str, use_fragments=None) -> None:
+        use_fragments = self.preserve_fragments if use_fragments is None else use_fragments
+        if use_fragments and hasattr(self, "population_config"):
+            self.population_config.require_tags = True
         supports_fragments = getattr(operator, "supports_fragment_preservation", False)
-        if self.preserve_fragments and not supports_fragments:
+        if use_fragments and not supports_fragments:
             raise ValueError(
                 f"{path} uses {operator.__class__.__name__}, which cannot guarantee "
                 "system.preserve_fragments=true."
             )
         if getattr(operator, "fragment_mode_configurable", False):
-            operator.use_tags = self.preserve_fragments
+            operator.use_tags = use_fragments
 
     def _register_database(
         self,

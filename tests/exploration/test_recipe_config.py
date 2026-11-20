@@ -697,3 +697,17 @@ def test_basin_hopping_accepts_a_constructed_cli_worker():
 def _minimal_ga_strategy(builder_name="init", operators=None):
     return dict(method="genetic_algorithm", operators=operators,
                 completion={"builder_proportions": [{"builder": builder_name, "proportion": 1.0}]})
+
+
+def test_ga_operator_grouping_overrides():
+    engine = object.__new__(GeneticAlgorithmEngine)
+    engine.preserve_fragments = True
+    engine.population_config = SimpleNamespace(require_tags=False)
+    compatible = SimpleNamespace(supports_fragment_preservation=True,
+                                 fragment_mode_configurable=True, use_tags=True)
+    engine._configure_fragment_policy(compatible, "mutation", False)
+    assert compatible.use_tags is False
+    engine.preserve_fragments = False
+    engine._configure_fragment_policy(compatible, "mutation", True)
+    assert compatible.use_tags is True
+    assert engine.population_config.require_tags

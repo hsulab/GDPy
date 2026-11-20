@@ -103,7 +103,8 @@ class BaseMCOperator(abc.ABC):
             attempt._atoms = None
             attempt._transaction = proposal
             temporary_tags = []
-            if selected is not None:
+            atomic_mode = selected is not None and not getattr(self, "use_fragments", True)
+            if selected is not None and not atomic_mode:
                 # Zero-tag buffer atoms need independent temporary identities for
                 # fragment-based proposal machinery. Restore their public tags below.
                 zero = [i for i in selected if atoms.get_tags()[i] == 0]
@@ -112,8 +113,21 @@ class BaseMCOperator(abc.ABC):
                     first = max(original_tags, default=0) + 1
                     temporary_tags = list(range(first, first + len(zero)))
                     atoms.arrays["tags"][zero] = temporary_tags
-            trial = attempt._propose(atoms, rng)
-            if trial is not None and search_space is not None:
+            if atomic_mode:
+                # Geometry operators can reuse particle selection with one temporary
+                # identity per atom; persistent chemical identities stay untouched.
+                saved_tags = atoms.arrays.get("tags")
+                atoms.arrays["tags"] = np.arange(1, len(atoms) + 1)
+                try:
+                    trial = attempt._propose(atoms, rng)
+                finally:
+                    if saved_tags is None:
+                        atoms.arrays.pop("tags", None)
+                    else:
+                        atoms.arrays["tags"] = saved_tags
+            else:
+                trial = attempt._propose(atoms, rng)
+            if trial is not None and search_space is not None and not atomic_mode:
                 from gdpx.exploration.population.search_space import membership
                 for tag in temporary_tags:
                     atoms.arrays["tags"][atoms.get_tags() == tag] = 0

@@ -216,3 +216,99 @@ def test_changing_operator_kind_requires_a_fresh_checkpoint(tmp_path):
     assert run(tmp_path, Worker(pending=True)).status is EvaluationStatus.PENDING
     with pytest.raises(ValueError, match="Incompatible bond_change"):
         run(tmp_path, Worker(), ops=operators(method="bond_form", particles=["H"]))
+
+
+@pytest.mark.parametrize("rebuild", [False, True])
+@pytest.mark.parametrize("energy,accepted", [(0., True), (100., False)])
+def test_rattle_only_rebuilds_relaxed_fragments_when_enabled(tmp_path, rebuild, energy, accepted):
+    ops, probabilities = parse_operators([dict(method="rattle", particles=["H2O"],
+        rattle_strength=0.01, rattle_prop=1., skip_distance_check=True)])
+    result = run_hopping_rounds([water()], Worker(energy, relax="split"), ops, probabilities, 1,
+        np.random.default_rng(9), tmp_path, fragment_detection={"enabled": rebuild})
+    trial = list(ase.db.connect(tmp_path / "history.db").select())[-1]
+    assert ("HO" in get_tags_per_species(trial.toatoms())) == rebuild
+    assert ("fragment_changes" in trial.data) == rebuild
+    assert ("HO" in get_tags_per_species(result.endpoints[0])) == (rebuild and accepted)
+    if not accepted:
+        np.testing.assert_array_equal(result.endpoints[0].get_tags(), water().get_tags())
+
+
+def test_rattle_rebuild_pending_resume_and_setting_change(tmp_path):
+    ops, probabilities = parse_operators([dict(method="rattle", particles=["H2O", "HO", "H"],
+        rattle_strength=0.01, rattle_prop=1., skip_distance_check=True)])
+    def execute(path, pending=False, rebuild=True):
+        return run_hopping_rounds([water()], Worker(pending=pending, relax="split"),
+            ops, probabilities, 2, np.random.default_rng(9), path, fragment_detection={"enabled": rebuild})
+    baseline = execute(tmp_path / "baseline")
+    path = tmp_path / "resume"
+    assert execute(path, pending=True).status is EvaluationStatus.PENDING
+    with pytest.raises(ValueError, match="Incompatible fragment_detection"):
+        execute(path, rebuild=False)
+    resumed = execute(path)
+    np.testing.assert_array_equal(resumed.endpoints[0].positions, baseline.endpoints[0].positions)
+    np.testing.assert_array_equal(resumed.endpoints[0].get_tags(), baseline.endpoints[0].get_tags())
+
+
+@pytest.mark.parametrize("settings,split", [
+    ({"bond_ratio": 2.7}, False),
+    ({"bond_ratio": 2.7, "bond_cutoffs": {"O-H": 1.25}}, True),
+])
+def test_detection_cutoffs_control_relaxed_tags_and_checkpoint(tmp_path, settings, split):
+    ops, probabilities = parse_operators([dict(method="rattle", particles=["H2O"],
+        rattle_strength=0.01, rattle_prop=1., skip_distance_check=True)])
+    detection = dict(enabled=True, **settings)
+    def execute(detection, pending=False):
+        return run_hopping_rounds([water()], Worker(pending=pending, relax="split"),
+            ops, probabilities, 1, np.random.default_rng(9), tmp_path,
+            fragment_detection=detection)
+    assert execute(detection, pending=True).status is EvaluationStatus.PENDING
+    with pytest.raises(ValueError, match="Incompatible fragment_detection"):
+        execute(dict(detection, bond_ratio=2.5))
+    equivalent = copy.deepcopy(detection)
+    if "bond_cutoffs" in equivalent:
+        equivalent["bond_cutoffs"] = {"H-O": 1.25}
+    result = execute(equivalent)
+    assert ("HO" in get_tags_per_species(result.endpoints[0])) == split
+
+
+def test_rebuilding_respects_active_membership_and_reserved_tags():
+    from gdpx.structures.geometry.fragments import FragmentPolicy
+    from gdpx.exploration.population.search_space import set_membership, membership
+    frame = Atoms("OHHH", positions=[[0, 0, 0], [0.95, 0, 0], [0, 0.95, 0], [8, 0, 0]],
+                  tags=[4, 4, 9, 4], cell=[20]*3)
+    groups = dict(active=np.array([True, True, False, True]),
+                  buffer=np.array([False, False, True, False]),
+                  frozen=np.array([True, False, False, False]))
+    set_membership(frame, groups)
+    record = FragmentPolicy().reconcile(frame)
+    # Frozen active O is rebuilt; the bonded buffer H is excluded.
+    assert frame.get_tags().tolist() == [4, 4, 9, 10]
+    assert record["bonds"] == [[0, 1]]
+    for key, value in groups.items():
+        np.testing.assert_array_equal(membership(frame)[key], value)
+    # An old tag shared with an inactive atom cannot be reused inside active.
+    frame.set_tags([9, 9, 9, 10])
+    FragmentPolicy().reconcile(frame)
+    assert frame.get_tags().tolist() == [11, 11, 9, 10]
+    # Membership loaded from database metadata has the same scope.
+    for key in groups:
+        del frame.arrays['gdpx_' + key]
+    frame.set_tags([0, 0, 9, 10])
+    FragmentPolicy().reconcile(frame)
+    assert frame.get_tags().tolist() == [11, 11, 9, 10]
+
+
+def test_chain_start_does_not_rebuild_tags(tmp_path, monkeypatch):
+    from gdpx.structures.geometry.fragments import FragmentPolicy
+    calls = []
+    original = FragmentPolicy.reconcile
+    def counted(self, atoms):
+        calls.append(True)
+        return original(self, atoms)
+    monkeypatch.setattr(FragmentPolicy, 'reconcile', counted)
+    ops, probs = parse_operators([dict(method='rattle', particles=['H2O'],
+        rattle_strength=0.01, rattle_prop=1., skip_distance_check=True)])
+    result = run_hopping_rounds([water()], Worker(relax='split'), ops, probs, 1,
+        np.random.default_rng(9), tmp_path, fragment_detection={'enabled': True})
+    assert len(calls) == 1  # Only the evaluated trial, never the chain start.
+    assert 'HO' in get_tags_per_species(result.endpoints[0])

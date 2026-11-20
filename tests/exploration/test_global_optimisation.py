@@ -27,6 +27,26 @@ def engine_for(parameters):
     return result[0] if isinstance(result, list) else result
 
 
+def test_bh_fragment_detection_configuration():
+    parameters = config("basin_hopping")
+    assert engine_for(parameters).fragment_policy is None
+    parameters["system"]["fragment_detection"] = {"enabled": True}
+    engine = engine_for(parameters)
+    assert engine.fragment_policy is not None
+    assert engine.population_config.require_tags
+    engine.worker = SimpleNamespace(as_dict=lambda: {"schema_version": 4})
+    assert engine.as_dict()["system"]["search_units"]["connectivity"]["rebuild"] is True
+    with pytest.raises(ValueError, match="explicit ASE tags"):
+        engine.population_config.validate_candidate(Atoms("Cu", pbc=engine.periodic), "seed")
+    parameters["system"]["fragment_detection"] = {"enabled": "true"}
+    with pytest.raises(ValueError, match="fragment_detection.enabled must be a boolean"):
+        engine_for(parameters)
+    parameters = config()
+    parameters["system"]["fragment_detection"] = {"enabled": True}
+    with pytest.raises(ValueError, match="only basin_hopping"):
+        engine_for(parameters)
+
+
 def test_identical_population_can_be_used_by_both_strategies():
     ga = config()
     bh = config("basin_hopping")
@@ -167,3 +187,272 @@ def test_bh_old_chain_length_has_actionable_migration(location):
     target["num_mcmoves"] = steps
     with pytest.raises(ValueError, match="strategy.steps_per_chain"):
         create_exploration(parameters)
+
+
+@pytest.mark.parametrize("use_fragments", [False, True])
+def test_bh_grouping_controls_rattle_without_overwriting_tags(use_fragments):
+    parameters = config("basin_hopping")
+    parameters["system"]["use_fragments"] = use_fragments
+    parameters["strategy"]["operators"] = [dict(method="rattle",
+        particles=["H2O"] if use_fragments else ["H"],
+        rattle_strength=0.2, rattle_prop=1., skip_distance_check=True)]
+    engine = engine_for(parameters)
+    atoms = Atoms("OHHO", positions=[[5, 5, 5], [6, 5, 5], [5, 6, 5], [1, 1, 1]],
+                  tags=[1, 1, 1, 0], cell=[20]*3, pbc=True)
+    engine.population_config.validate_candidate(atoms, "seed")
+    original, tags = atoms.positions.copy(), atoms.get_tags().copy()
+    proposal = engine.operators[0].propose(atoms, np.random.default_rng(42))
+    assert proposal.valid
+    delta = atoms.positions - original
+    np.testing.assert_array_equal(atoms.get_tags(), tags)
+    np.testing.assert_array_equal(delta[3], 0.)
+    if use_fragments:
+        np.testing.assert_allclose(delta[:3], np.broadcast_to(delta[0], (3, 3)), atol=1e-12)
+    else:
+        np.testing.assert_array_equal(delta[0], 0.)
+        assert not np.allclose(delta[1], delta[2])
+    proposal.rollback()
+    np.testing.assert_array_equal(atoms.positions, original)
+    np.testing.assert_array_equal(atoms.get_tags(), tags)
+
+
+def test_use_fragments_alias_and_ga_configuration():
+    parameters = config()
+    parameters["system"].pop("preserve_fragments", None)
+    parameters["system"]["use_fragments"] = False
+    engine = engine_for(parameters)
+    assert not engine.preserve_fragments
+    parameters["system"]["preserve_fragments"] = True
+    with pytest.raises(ValueError, match="conflicts"):
+        engine_for(parameters)
+    parameters["system"].pop("preserve_fragments")
+    parameters["system"]["use_fragments"] = "false"
+    with pytest.raises(ValueError, match="use_fragments must be a boolean"):
+        engine_for(parameters)
+
+
+@pytest.mark.parametrize("settings", [True, {"enabled": 1}, {"bond_ratio": 0},
+    {"bond_ratio": float("nan")}, {"bond_cutoffs": {"O-H": -1}},
+    {"bond_cutoffs": {"O-H": 1.2, "H-O": 1.3}}, {"unknown": 1}])
+def test_invalid_fragment_detection_settings(settings):
+    parameters = config("basin_hopping")
+    parameters["system"]["fragment_detection"] = settings
+    with pytest.raises(ValueError):
+        engine_for(parameters)
+
+
+@pytest.mark.parametrize("default", [False, True])
+def test_bh_operator_grouping_overrides_with_detection(default):
+    parameters = config("basin_hopping")
+    parameters["system"]["use_fragments"] = default
+    parameters["system"]["fragment_detection"] = {"enabled": True}
+    parameters["strategy"]["operators"] = [
+        dict(method="rattle", particles=["H"], use_fragments=False,
+             rattle_prop=1., skip_distance_check=True),
+        dict(method="rattle", particles=["H2O"], use_fragments=True,
+             rattle_prop=1., skip_distance_check=True),
+    ]
+    original = copy.deepcopy(parameters)
+    engine = engine_for(parameters)
+    assert [op.use_fragments for op in engine.operators] == [False, True]
+    assert engine.fragment_policy is not None
+    assert parameters == original
+    atoms = Atoms("OHH", positions=[[5, 5, 5], [6, 5, 5], [5, 6, 5]],
+                  tags=[1, 1, 1], cell=[20]*3, pbc=True)
+    engine.population_config.validate_candidate(atoms, "seed")
+    before = atoms.positions.copy()
+    for index, op in enumerate(engine.operators):
+        proposal = op.propose(atoms, np.random.default_rng(9))
+        assert proposal.valid
+        delta = atoms.positions - before
+        if index == 0:
+            np.testing.assert_array_equal(delta[0], 0.)
+            assert not np.allclose(delta[1], delta[2])
+        else:
+            np.testing.assert_allclose(delta, np.broadcast_to(delta[0], delta.shape))
+        np.testing.assert_array_equal(atoms.get_tags(), [1, 1, 1])
+        proposal.rollback()
+    engine.worker = SimpleNamespace(as_dict=lambda: {"schema_version": 4})
+    saved = engine.as_dict()
+    saved.pop("runtime")
+    restored = engine_for(saved)
+    assert [op.use_fragments for op in restored.operators] == [False, True]
+
+
+@pytest.mark.parametrize("value", [None, "false", 0])
+def test_bh_operator_grouping_override_requires_boolean(value):
+    parameters = config("basin_hopping")
+    parameters["strategy"]["operators"][0]["use_fragments"] = value
+    with pytest.raises(ValueError, match="use_fragments must be a boolean"):
+        engine_for(parameters)
+
+
+def test_ga_parses_mixed_operator_overrides_without_mutating_input():
+    engine = engine_for(config())
+    params = {"mutation": [dict(method="rattle", use_fragments=False),
+                           dict(method="rattle", use_fragments=True)]}
+    original = copy.deepcopy(params)
+    result = engine._parse_group_operators("mobile", params, {"blmin": {(29, 29): 1.0}})
+    assert [op.use_tags for op in result["mutations"].oplist] == [False, True]
+    assert params == original
+
+
+def test_nested_fragments_settings_and_canonical_roundtrip():
+    parameters = config("basin_hopping")
+    parameters["system"]["fragments"] = dict(use_fragments=True, rebuild=True,
+        bond_ratio=1.4, bond_cutoffs={"O-H": 1.25})
+    parameters["strategy"]["operators"] = [dict(method="rattle", particles=["H"],
+        use_fragments=False, rattle_prop=1.)]
+    engine = engine_for(parameters)
+    assert engine.population_config.use_fragments
+    assert not engine.operators[0].use_fragments
+    assert engine.fragment_policy.bond_ratio == 1.4
+    assert engine.fragment_policy.cutoff(("H", "O")) == 1.25
+    engine.worker = SimpleNamespace(as_dict=lambda: {"schema_version": 4})
+    saved = engine.as_dict()
+    assert saved["system"]["search_units"] == dict(kind="molecule", connectivity=dict(rebuild=True,
+        bonds=dict(scale=1.4, overrides={"H-O": 1.25})))
+    assert not ({"use_fragments", "preserve_fragments", "fragment_detection"} & saved["system"].keys())
+    saved.pop("runtime")
+    restored = engine_for(saved)
+    assert restored.fragment_policy.as_dict() == engine.fragment_policy.as_dict()
+    assert not restored.operators[0].use_fragments
+
+
+def test_nested_fragments_defaults_and_legacy_serialization():
+    parameters = config("basin_hopping")
+    parameters["system"]["fragments"] = {}
+    engine = engine_for(parameters)
+    assert engine.population_config.fragments == dict(use_fragments=True, rebuild=False,
+        bond_ratio=1.2, bond_cutoffs={})
+    assert engine.fragment_policy is None
+    parameters["system"].pop("fragments")
+    parameters["system"]["use_fragments"] = False
+    parameters["system"]["fragment_detection"] = {"enabled": True, "bond_ratio": 1.3}
+    engine = engine_for(parameters)
+    engine.worker = SimpleNamespace(as_dict=lambda: {"schema_version": 4})
+    saved = engine.as_dict()["system"]
+    assert saved["search_units"] == dict(kind="atom", connectivity=dict(rebuild=True,
+        bonds=dict(scale=1.3, overrides={})))
+    assert "fragment_detection" not in saved and "use_fragments" not in saved
+
+
+@pytest.mark.parametrize("section", [None, False, {"use_fragments": "true"},
+    {"rebuild": "false"}, {"enabled": True}, {"bond_ratio": 0},
+    {"bond_cutoffs": {"O-H": -1}}])
+def test_nested_fragments_validation(section):
+    parameters = config("basin_hopping")
+    parameters["system"]["fragments"] = section
+    with pytest.raises(ValueError):
+        engine_for(parameters)
+
+
+@pytest.mark.parametrize("aliases,section", [
+    ({"use_fragments": False}, {"use_fragments": True}),
+    ({"fragment_detection": {"enabled": True}}, {"rebuild": False}),
+    ({"fragment_detection": {"bond_ratio": 1.3}}, {"bond_ratio": 1.4}),
+])
+def test_nested_fragments_rejects_conflicting_aliases(aliases, section):
+    parameters = config("basin_hopping")
+    parameters["system"].update(aliases, fragments=section)
+    with pytest.raises(ValueError, match="conflicts"):
+        engine_for(parameters)
+
+
+@pytest.mark.parametrize("kind", ["atom", "molecule"])
+def test_search_units_schema_and_mixed_overrides(kind):
+    parameters = config("basin_hopping")
+    parameters["system"]["search_units"] = dict(kind=kind, connectivity=dict(rebuild=True,
+        bonds=dict(scale=1.4, overrides={"O-H": 1.25})))
+    parameters["strategy"]["operators"] = [
+        dict(method="rattle", search_unit_kind="atom", particles=["H"],
+             rattle_prop=1., skip_distance_check=True),
+        dict(method="rattle", search_unit_kind="molecule", particles=["H2O"],
+             rattle_prop=1., skip_distance_check=True),
+        dict(method="rattle", particles=["H2O"] if kind == "molecule" else ["H"],
+             rattle_prop=1., skip_distance_check=True)]
+    original = copy.deepcopy(parameters)
+    engine = engine_for(parameters)
+    assert engine.population_config.use_fragments == (kind == "molecule")
+    assert [op.use_fragments for op in engine.operators] == [False, True, kind == "molecule"]
+    assert engine.fragment_policy.bond_ratio == 1.4
+    assert engine.fragment_policy.cutoff(("H", "O")) == 1.25
+    atoms = Atoms("OHH", positions=[[5, 5, 5], [6, 5, 5], [5, 6, 5]],
+                  tags=[1, 1, 1], cell=[20]*3, pbc=True)
+    engine.population_config.validate_candidate(atoms, "seed")
+    original_positions = atoms.positions.copy()
+    for op in engine.operators:
+        proposal = op.propose(atoms, np.random.default_rng(9))
+        assert proposal.valid
+        delta = atoms.positions - original_positions
+        if op.use_fragments:
+            np.testing.assert_allclose(delta, np.broadcast_to(delta[0], delta.shape))
+        else:
+            np.testing.assert_array_equal(delta[0], 0.)
+            assert not np.allclose(delta[1], delta[2])
+        proposal.rollback()
+    assert parameters == original
+    engine.worker = SimpleNamespace(as_dict=lambda: {"schema_version": 4})
+    saved = engine.as_dict()
+    assert saved["system"]["search_units"] == dict(kind=kind, connectivity=dict(rebuild=True,
+        bonds=dict(scale=1.4, overrides={"H-O": 1.25})))
+    assert saved["strategy"]["operators"][0]["search_unit_kind"] == "atom"
+    assert "use_fragments" not in saved["strategy"]["operators"][0]
+    saved.pop("runtime")
+    restored = engine_for(saved)
+    assert restored.fragment_policy.as_dict() == engine.fragment_policy.as_dict()
+    assert [op.use_fragments for op in restored.operators] == [False, True, kind == "molecule"]
+
+
+def test_search_units_defaults():
+    parameters = config("basin_hopping")
+    parameters["system"]["search_units"] = {}
+    engine = engine_for(parameters)
+    assert engine.population_config.search_units == dict(kind="molecule",
+        connectivity=dict(rebuild=False, bonds=dict(scale=1.2, overrides={})))
+    assert engine.fragment_policy is None
+
+
+@pytest.mark.parametrize("settings", [None, False, {"kind": "fragment"}, {"kind": True},
+    {"rebuild": True}, {"connectivity": None}, {"connectivity": {"rebuild": "false"}},
+    {"connectivity": {"bonds": None}}, {"connectivity": {"bonds": {"scale": 0}}},
+    {"connectivity": {"bonds": {"cutoffs": {}}}},
+    {"connectivity": {"bonds": {"overrides": {"O-H": 1.2, "H-O": 1.3}}}},
+    {"connectivity": {"bonds": {"overrides": {"O-H": -1}}}},
+])
+def test_search_units_invalid_settings(settings):
+    parameters = config("basin_hopping")
+    parameters["system"]["search_units"] = settings
+    with pytest.raises(ValueError):
+        engine_for(parameters)
+
+
+@pytest.mark.parametrize("kind", [None, True, "fragment", "atoms"])
+def test_invalid_search_unit_kind_override(kind):
+    parameters = config("basin_hopping")
+    parameters["strategy"]["operators"][0]["search_unit_kind"] = kind
+    with pytest.raises(ValueError, match="search_unit_kind must be"):
+        engine_for(parameters)
+
+
+def test_search_unit_alias_conflicts():
+    parameters = config("basin_hopping")
+    parameters["system"].update(search_units={}, use_fragments=True)
+    with pytest.raises(ValueError, match="Do not combine"):
+        engine_for(parameters)
+    parameters["system"].pop("use_fragments")
+    parameters["strategy"]["operators"][0].update(search_unit_kind="atom", use_fragments=True)
+    with pytest.raises(ValueError, match="conflicts"):
+        engine_for(parameters)
+
+
+def test_ga_search_unit_kind_overrides():
+    parameters = config()
+    parameters["system"]["search_units"] = dict(kind="atom")
+    engine = engine_for(parameters)
+    params = {"mutation": [dict(method="rattle", search_unit_kind="atom"),
+                           dict(method="rattle", search_unit_kind="molecule")]}
+    original = copy.deepcopy(params)
+    result = engine._parse_group_operators("mobile", params, {"blmin": {(29, 29): 1.0}})
+    assert [op.use_tags for op in result["mutations"].oplist] == [False, True]
+    assert params == original
