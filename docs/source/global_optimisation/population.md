@@ -106,31 +106,11 @@ Active and buffer must not overlap. Operators default to active; supported opera
 can select active, buffer, or both. Runtime constraints control which atoms can move.
 :::
 
-Selections are resolved on initial candidates and retained through calculations,
-snapshot selection, and restart. Moving an atom does not change its role.
-Fragment tags remain separate: `search_unit_kind` controls whether an operator
-may act on only part of a tagged fragment. New atoms inserted by an exchange
-operator belong to the active group.
+Group membership stays fixed during search and restart, independently of fragment
+tags. Newly inserted atoms join active.
 
-Set `constraint` in the calculation runtime to freeze atoms. SA simulation and
-minimisation runtimes must constrain the same atom indices. Buffer atoms are not
-automatically frozen. Cell degrees of freedom also remain controlled by the runtime.
-The former `search_space.frozen` key is rejected with a runtime migration message.
-
-Every operator defaults to `active`. To include buffer atoms, use an explicit
-selection. GA/BH movement operators accept `group: "active or buffer"`.
-Structural population comparators use `group_expression`:
-
-```yaml
-system:
-  comparator:
-    method: interatomic_distance
-    group_expression: "active or buffer"
-```
-
-An explicit comparator selection replaces the default active selection, so it
-can include buffer, environ, or frozen reference atoms. Energy comparisons
-continue to use the complete candidate energy.
+Use runtime `constraint` to freeze atoms. SA simulation and minimisation must
+constrain the same atoms.
 
 ## population sizes
 
@@ -182,6 +162,20 @@ A larger retained pool leaves room for more distinct structures, but cannot
 create diversity if the search has found only similar candidates.
 See the {doc}`comparator guide <operators/comparators/index>` for available
 methods and their settings.
+
+Structural comparators default to `active`. Use `group_expression` to select
+a different group:
+
+```yaml
+system:
+  comparator:
+    method: interatomic_distance
+    group_expression: "active or buffer"
+```
+
+An explicit comparator selection replaces the default active selection, so it
+can include buffer, environ, or frozen reference atoms. Energy comparisons
+continue to use the complete candidate energy.
 
 Population membership is rebuilt using this simplified Python logic:
 
