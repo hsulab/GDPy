@@ -30,9 +30,11 @@ def test_compatibility_defaults_and_no_tags():
     a = atoms()
     assert policy.select(a) == [2]
     assert policy.select(a, 'buffer') == []
+    assert policy.select(a, 'environ') == [0, 1]
     b = Atoms('Cu2')
     assert policy.select(b) == [0, 1]
     assert not b.has('tags')
+    assert policy.select(b, 'buffer') == []
 
 
 def test_named_groups_are_fixed_after_initial_selection():
@@ -73,7 +75,7 @@ def test_runtime_constraints_filter_motion_not_scope():
     assert policy.select(a) == [2]
     assert policy.select(a, movable=True) == []
     assert policy.select(a, 'active or buffer', movable=True) == [0]
-    assert set(membership(a)) == {'active', 'buffer'}
+    assert set(membership(a)) == {'active', 'buffer', 'environ'}
     with pytest.raises(ValueError, match='runtime'):
         SearchSpace({'frozen': 'index 0'})
 
@@ -181,7 +183,7 @@ def test_population_search_preserves_roles_through_generation_and_restart(tmp_pa
         groups = membership(candidate)
         assert groups is not None
         assert groups['active'].sum() == 7
-        assert set(groups) == {'active', 'buffer'}
+        assert set(groups) == {'active', 'buffer', 'environ'}
         assert len(resumed.population_config.search_space.fixed_indices(candidate)) == 1
 
 
@@ -234,3 +236,61 @@ def test_ga_crossover_preserves_excluded_atoms_and_fragment_tags(group):
     if group is None:
         np.testing.assert_array_equal(child.positions[2], first.positions[2])
     assert policy.select(child, 'buffer') == [2]
+
+
+@pytest.mark.parametrize('definition', [{}, {'buffer': None}])
+def test_default_environment_is_tag_zero_and_membership_stays_fixed(definition):
+    policy = SearchSpace(definition)
+    frame = atoms()
+    assert policy.select(frame, 'buffer') == []
+    assert policy.select(frame, 'environ') == [0, 1]
+    frame.set_tags([1, 2, 0])
+    assert policy.select(frame, 'buffer') == []
+    assert policy.select(frame, 'environ') == [0, 1]
+    assert policy.select(frame) == [2]
+
+
+def test_explicit_buffer_cannot_overlap_active():
+    with pytest.raises(ValueError, match='must not overlap'):
+        SearchSpace({'active': 'index 0 2', 'buffer': 'index 0'}).resolve(atoms())
+    policy = SearchSpace({'active': 'index 0 2', 'buffer': 'index 1'})
+    assert policy.select(atoms()) == [0, 2]
+
+
+def test_restored_membership_cannot_overlap():
+    frame = atoms()
+    policy = SearchSpace()
+    policy.resolve(frame)
+    frame.arrays['gdpx_buffer'][2] = True
+    with pytest.raises(ValueError, match='must not overlap'):
+        policy.resolve(frame)
+
+
+@pytest.mark.parametrize('group', ['environ', 'not buffer', 'index 0 1 2'])
+def test_environment_is_readable_but_not_directly_movable(group):
+    policy = SearchSpace({'buffer': 'index 1'})
+    frame = atoms()
+    assert policy.select(frame, 'environ') == [0]
+    assert policy.fixed_indices(frame) == []  # Environment is not frozen.
+    selected = policy.select(frame, group, movable=True)
+    assert 0 not in selected
+    groups = membership(frame)
+    assert np.all(sum(groups.values()) == 1)
+    restored = Atoms(frame.symbols, positions=frame.positions, tags=frame.get_tags(),
+                     info=copy.deepcopy(frame.info))
+    assert policy.select(restored, 'environ') == [0]
+
+
+def test_bh_explicit_broad_group_preserves_unfrozen_environment():
+    from gdpx.sampling.moves import RattleOperator
+    policy = SearchSpace({'buffer': 'index 1'})
+    frame = atoms()
+    before = frame.positions.copy()
+    op = RattleOperator(particles=['Cu'], rattle_prop=1., group='index 0 1 2',
+                        skip_distance_check=True)
+    op.search_space = policy
+    proposal = op.propose(frame, np.random.default_rng(9))
+    assert proposal.valid
+    np.testing.assert_array_equal(frame.positions[0], before[0])
+    assert np.all(np.any(frame.positions[1:] != before[1:], axis=1))
+    proposal.rollback()

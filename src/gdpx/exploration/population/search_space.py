@@ -7,7 +7,8 @@ import numpy as np
 from gdpx.structures.groups import evaluate_group_expression, evaluate_constraint_expression
 from gdpx.providers.configuration import resolve_executor_parameters
 
-ROLES = ('active', 'buffer')
+SCOPES = ('active', 'buffer')
+ROLES = (*SCOPES, 'environ')
 KEY = 'search_space'
 
 
@@ -15,7 +16,7 @@ def membership(atoms):
     """Read persisted membership; ASE databases store custom arrays in data."""
     saved = atoms.info.get('data', {}).get(KEY)
     result = {}
-    for role in ROLES:
+    for role in SCOPES:
         array = atoms.arrays.get('gdpx_' + role)
         if array is None and saved is not None:
             array = saved[role]
@@ -24,10 +25,13 @@ def membership(atoms):
         if len(array) != len(atoms):
             raise ValueError('Search-space membership does not match atom count.')
         result[role] = np.asarray(array, dtype=bool)
+    result['environ'] = ~(result['active'] | result['buffer'])
     return result
 
 
 def set_membership(atoms, groups):
+    groups = dict(groups, environ=~(np.asarray(groups['active'], dtype=bool) |
+                                      np.asarray(groups['buffer'], dtype=bool)))
     for role in ROLES:
         atoms.set_array('gdpx_' + role, np.asarray(groups[role], dtype=bool))
     atoms.arrays.pop("gdpx_frozen", None)
@@ -56,7 +60,7 @@ class SearchSpace:
             definition = {}
         if isinstance(definition, Mapping) and 'frozen' in definition:
             raise ValueError('system.search_space.frozen was removed; set constraint in the runtime.')
-        if not isinstance(definition, Mapping) or set(definition) - set(ROLES):
+        if not isinstance(definition, Mapping) or set(definition) - set(SCOPES):
             raise ValueError('system.search_space accepts active and buffer group expressions.')
         self.definition = copy.deepcopy(dict(definition))
         for role, expression in self.definition.items():
@@ -80,17 +84,20 @@ class SearchSpace:
         groups = None if reset else membership(atoms)
         if groups is None:
             groups = {}
-            for role in ROLES:
+            for role in SCOPES:
                 expr = self.definition.get(role)
                 if role == 'active' and expr is None:
                     groups[role] = atoms.get_tags() != 0 if atoms.has('tags') else np.ones(len(atoms), bool)
+                elif role == 'buffer' and expr is None:
+                    groups[role] = np.zeros(len(atoms), bool)
                 else:
                     mask = np.zeros(len(atoms), bool)
                     if expr is not None:
                         mask[evaluate_group_expression(atoms, expr)] = True
                     groups[role] = mask
-            if np.any(groups['active'] & groups['buffer']):
-                raise ValueError('search_space.active and buffer must not overlap.')
+        if np.any(groups['active'] & groups['buffer']):
+            raise ValueError('search_space.active and buffer must not overlap.')
+        groups['environ'] = ~(groups['active'] | groups['buffer'])
         set_membership(atoms, groups)
         self.fixed_indices(atoms)
         return groups
@@ -117,5 +124,6 @@ class SearchSpace:
             selected = np.zeros(len(atoms), bool)
             selected[evaluate_group_expression(atoms, expression)] = True
         if movable:
+            selected &= groups['active'] | groups['buffer']
             selected[self.fixed_indices(atoms)] = False
         return np.flatnonzero(selected).tolist()
