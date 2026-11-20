@@ -90,7 +90,6 @@ system:
   search_space:
     active: "not tag 0"
     buffer: "index 12 13 14 15"
-    frozen: "index 0 1 2 3"
 ```
 
 - `active`: atoms selected by default by search operators and structural
@@ -98,14 +97,9 @@ system:
   GA/BH structures fall back to all atoms. Population SA requires explicit tags.
 - `buffer`: surrounding atoms that can relax or be included explicitly in an
   operator. Omitted or null means an empty group.
-- `frozen`: atoms held fixed during calculation. Omitted or null derives the
-  group from the calculation runtime's `constraint`; without a constraint it
-  is empty. An explicit expression supplies a missing runtime constraint.
-
-Explicit active/buffer selections must not overlap each other or frozen atoms.
-The groups need not cover every atom. For compatibility, the implicit active
-selection can overlap runtime-inferred frozen atoms; movement operators always
-exclude frozen atoms, even when their group explicitly includes them.
+Active and buffer selections must not overlap each other. Either can contain
+atoms fixed by the runtime's `constraint`; search scope and mobility are
+independent. Movement operators exclude fixed atoms even when selected explicitly.
 
 Selections are resolved on initial candidates and retained through calculations,
 snapshot selection, and restart. Moving an atom does not change its role.
@@ -113,11 +107,10 @@ Fragment tags remain separate: `search_unit_kind` controls whether an operator
 may act on only part of a tagged fragment. New atoms inserted by an exchange
 operator belong to the active group.
 
-When a frozen expression and runtime constraint are both given, they must select
-the same atom indices. For SA, simulation and minimisation must freeze the same
-atoms; an explicit frozen expression supplies missing constraints in both stages.
-Buffer atoms are not automatically frozen. Cell degrees of freedom remain
-controlled by the runtime.
+Set `constraint` in the calculation runtime to freeze atoms. SA simulation and
+minimisation runtimes must constrain the same atom indices. Buffer atoms are not
+automatically frozen. Cell degrees of freedom also remain controlled by the runtime.
+The former `search_space.frozen` key is rejected with a runtime migration message.
 
 Every operator defaults to `active`. To include buffer atoms, use an explicit
 selection. GA/BH movement operators accept `group: "active or buffer"`.

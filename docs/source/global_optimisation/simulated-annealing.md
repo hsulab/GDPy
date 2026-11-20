@@ -55,9 +55,10 @@ Untagged inputs are rejected rather than assigned implicit search membership.
 
 Structural comparators default to the active search-space group, which defaults
 to nonzero-tag atoms. Configure `system.search_space` to give manually prepared
-structures explicit active, buffer, and frozen selections; see
+structures explicit active and buffer selections; see
 {ref}`population settings <global-optimisation-population>`. Runtime constraints
-control motion and are checked against frozen membership; they do not assign tags. Resuming an untagged saved input requires
+control motion and must select the same fixed atoms in both stages; they do not
+assign tags. Resuming an untagged saved input requires
 preparing tagged structures and starting a new search directory.
 
 ## examples
