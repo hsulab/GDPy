@@ -95,11 +95,16 @@ system:
 - `active`: atoms selected by default by search operators and structural
   comparators. If omitted or null, it selects nonzero-tag atoms; legacy untagged
   GA/BH structures fall back to all atoms. Population SA requires explicit tags.
-- `buffer`: surrounding atoms that can relax or be included explicitly in an
-  operator. Omitted or null means an empty group.
-Active and buffer selections must not overlap each other. Either can contain
-atoms fixed by the runtime's `constraint`; search scope and mobility are
-independent. Movement operators exclude fixed atoms even when selected explicitly.
+- `buffer`: atoms available to operators that explicitly include them. Omitted
+  or null means an empty group.
+- `environ`: the derived complement of active and buffer. It is not configurable.
+  Operators retain these atoms without directly modifying them, but they may move
+  during relaxation unless constrained by the runtime.
+
+Active and buffer selections must not overlap, including restored membership.
+Either group can contain atoms fixed by runtime constraints. Operators default
+to active; explicit selections can include buffer but cannot modify environ.
+Search scope and mobility are independent.
 
 Selections are resolved on initial candidates and retained through calculations,
 snapshot selection, and restart. Moving an atom does not change its role.
@@ -124,7 +129,7 @@ system:
 ```
 
 An explicit comparator selection replaces the default active selection, so it
-can include zero-tag buffer atoms or frozen reference atoms. Energy comparisons
+can include buffer, environ, or frozen reference atoms. Energy comparisons
 continue to use the complete candidate energy.
 
 ## population sizes

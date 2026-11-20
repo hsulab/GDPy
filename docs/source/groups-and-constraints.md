@@ -62,8 +62,8 @@ Region selectors use a region name followed by its numeric arguments. For
 example, `sphere` takes three origin coordinates and a radius. See
 {doc}`builders/region` for region geometry and units.
 
-Population searches also expose the resolved names `active` and
-`buffer` from {ref}`system.search_space <global-optimisation-population>`.
+Population searches also expose the resolved names `active`, `buffer`, and derived
+`environ` from {ref}`system.search_space <global-optimisation-population>`.
 For example, `group: "active or buffer"` selects both groups. These names require
 population search metadata; they are not standalone selectors for arbitrary
 structures.
