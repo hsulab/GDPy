@@ -46,7 +46,7 @@ used only in generation 0; subsequent generations start from retained minima.
 ## candidate tags
 
 Population SA requires explicit ASE tags on initial structures, even with
-`system.preserve_fragments: false`. Use tag 0 for substrate atoms and positive
+`system.search_units.kind: atom`. Use tag 0 for substrate atoms and positive
 tags for searched atoms or fragments. Tags must be nonnegative, with at least
 one positive tag. For an isolated atomic cluster, assign tags `1, ..., N`.
 SA validates these tags before initial minimisation and preserves them through
@@ -86,7 +86,8 @@ method: global_optimisation
 random_seed: 7
 system:
   periodic: true
-  preserve_fragments: false
+  search_units:
+    kind: atom
   retained_size: 1
   builders:
     init:

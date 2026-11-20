@@ -25,15 +25,20 @@ strategy:
 When several mutations are configured, `probability` gives their relative selection
 weights. Builder-derived values such as minimum bond distances, the substrate,
 and the number of optimised atoms are supplied to compatible operators
-automatically. Periodicity and fragment preservation are configured once as
-`system.periodic` and `system.preserve_fragments`. Both default to
-`true`; set either value explicitly to `false` when the searched system or its
-operators require it.
+automatically. Periodicity and default fragment handling are configured as
+`system.periodic` (default `true`) and `system.search_units.kind`
+(default `molecule`). Use `kind: atom` for atom-wise operations.
 
 Fragment preservation is enforced during operator setup: operators that cannot
-guarantee it are rejected when `system.preserve_fragments: true`. In particular,
-{ref}`mirror <ga-mirror-mutation>` requires `system.preserve_fragments: false`.
-There is no per-operator `use_tags` override.
+guarantee it are rejected when their effective `search_unit_kind` is `molecule`.
+Each crossover or mutation can override the system default using
+`search_unit_kind: atom` or `molecule`. For example, an atom-wise
+{ref}`mirror <ga-mirror-mutation>` can set `search_unit_kind: atom` locally.
+Molecule-wise operators require explicit seed tags. Their grouping settings do
+not constrain bonds during relaxation. GA currently rejects
+`system.search_units.connectivity.rebuild: true`; automatic connectivity
+rebuilding is documented in the {doc}`BH operator guide <bh/operators/index>`.
+The old per-operator key `use_tags` is still rejected.
 
 The standard GA operator interfaces are gdpx-owned implementations inspired
 by the algorithms and configuration surface in ASE-GA 1.0.3. They use explicit

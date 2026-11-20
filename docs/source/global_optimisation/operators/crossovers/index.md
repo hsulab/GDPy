@@ -17,12 +17,12 @@ for example `group: "active or buffer"`. Atoms outside the selected group are
 retained from the first parent. No `n_top` setting is required or accepted.
 
 Without an explicit search space, active atoms have nonzero tags. Fragment
-identity remains controlled by `system.preserve_fragments`: when enabled, a
+identity remains controlled by the effective `search_unit_kind`: with `molecule`, a
 selection must include complete tagged fragments. The standard rattle and mirror
 mutations use the same group-selection policy.
 
 For isolated clusters, always set `system.periodic: true` and
-`system.preserve_fragments: true`, using a periodic cell with sufficient
+`system.search_units.kind: molecule`, using a periodic cell with sufficient
 vacuum. Give each independent atom its own positive tag; atoms in a molecular
 fragment share a positive tag. This preserves fragment identity without grouping
 atoms by their parent of origin.

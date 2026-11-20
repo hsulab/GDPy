@@ -15,6 +15,62 @@ Their implementation and parameter names are shared. The methods below are
 documented here for structure search; availability in the shared parser does
 not establish suitability for equilibrium MC.
 
+## search units
+
+Operators inherit `system.search_units.kind` and can override it with
+`search_unit_kind: atom` or `search_unit_kind: molecule`. Molecule-wise proposals
+act on tagged groups, which can be intact molecules, reactive fragments such as
+OH, or single atoms. They require explicit seed tags.
+
+`rattle`, `move`, and `bounce` support atom-wise proposals, using element symbols
+in `particles`; other BH operators currently reject atom-wise mode. For example,
+this operator moves individual H atoms even with a molecule-wise system default:
+
+```yaml
+strategy:
+  operators:
+    - method: rattle
+      search_unit_kind: atom
+      particles: [H]
+      rattle_strength: 0.3
+      rattle_prop: 0.2
+      temperature: 1000
+```
+
+An atom-wise override does not disable connectivity rebuilding. Proposal grouping
+and post-relaxation tag assignment are independent.
+
+## rebuilding search units
+
+`connectivity.rebuild` defaults to `false`. When enabled for BH, fragment tags
+are recomputed after initial relaxation and every evaluated trial, before
+acceptance and storage. Chain starts reuse their already evaluated tags without
+rebuilding. Other strategies currently reject enabled rebuilding.
+
+`bonds.scale` defaults to `1.2` and multiplies the sum of ASE covalent radii.
+A bond exists when its minimum-image distance is at most
+`scale * (radius_i + radius_j)`. `bonds.overrides` supplies absolute thresholds
+in Å for unordered element pairs, replacing the scaled threshold. `O-H` and
+`H-O` are equivalent keys. Scales and thresholds must be finite and positive.
+
+Rebuilding uses the resolved `search_space.active` membership, whose default is
+nonzero-tag atoms. Connectivity is built only between active atoms. Tags outside
+active remain unchanged and their IDs are reserved against reuse. Active atoms
+are included even when frozen; freezing controls motion, not this scope.
+Explicitly active tag-0 atoms can receive positive tags. Search-space membership
+stays fixed as tags change, including when a proton binds outside active.
+Existing tags are retained by greatest overlap; split fragments receive fresh
+tags. Connectivity does not infer charge states.
+
+For molecule-wise reactive water moves, include products in `particles`, for
+example `[H2O, HO, H, H3O]` (`HO` is ASE's formula for hydroxyl).
+
+With rebuilding disabled, bond-break/form operators retain their existing
+reconciliation policy. When enabled, system bond settings control post-relaxation
+identity assignment; bond operators retain their own proposal geometry settings.
+Changing connectivity or effective operator grouping requires a new run.
+
+
 ## search operators
 
 | Method | Proposal | Main settings |

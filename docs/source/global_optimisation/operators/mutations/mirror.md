@@ -14,7 +14,8 @@ For an atomic cluster search, configure:
 ```yaml
 system:
   periodic: false
-  preserve_fragments: false
+  search_units:
+    kind: atom
 strategy:
   operators:
     mutation:
@@ -49,22 +50,19 @@ on mobile atoms. Retaining these labels does not preserve the geometry of atoms
 sharing a tag: the mutation still moves and replaces atoms individually.
 
 `mirror` currently operates on individual atoms and cannot preserve molecular
-fragments. With `system.preserve_fragments: true` (the default), the GA rejects
+fragments. With `system.search_units.kind: molecule` (the default), the GA rejects
 this mutation during operator setup with an error stating that `MirrorMutation`
 cannot guarantee fragment preservation. This also applies when every tagged
 fragment contains only one atom: the check is based on the operator's declared
 capability, rather than the input's fragment sizes.
 
-There is currently no configuration option to force `mirror` while keeping
-`system.preserve_fragments: true`. Setting `use_tags: false` on the mutation is
-not an override: `use_tags` is a system-owned setting and is rejected in operator
-configuration. The correct spelling of the system setting is
-`preserve_fragments`.
+To use `mirror` with a molecule-wise system default, set
+`search_unit_kind: atom` on that mutation. The old `use_tags` operator setting
+is still rejected. Alternatively, set `system.search_units.kind: atom` to
+change the default for the whole search; individual operators can override it.
 
-For an atom-wise search, set `system.preserve_fragments: false` as shown above.
-This disables fragment preservation for all genetic operators in the search,
-not only `mirror`. For a molecular search that must retain fragment geometry,
-keep it enabled and use a compatible mutation such as
-{ref}`rattle <ga-rattle-mutation>` or {ref}`swap <ga-swap-mutation>`.
-Supporting mirror mutation with fragment preservation requires a
-fragment-aware implementation; it cannot be enabled by changing the YAML alone.
+For a molecular search that must retain fragment geometry, use a compatible
+mutation such as {ref}`rattle <ga-rattle-mutation>` or
+{ref}`swap <ga-swap-mutation>`. Supporting mirror mutation with molecule-wise
+operations requires a fragment-aware implementation; changing its kind to
+`molecule` cannot provide that behavior.

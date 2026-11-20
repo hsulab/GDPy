@@ -11,11 +11,10 @@ configuration:
 
 system:
   periodic: false
-  preserve_fragments: false
+  search_units:
+    kind: atom
   search_space:
     active: "not tag 0"
-    buffer: null
-    frozen: null
   retained_size: 8
   initial:
     total_size: 20
@@ -60,17 +59,27 @@ see the {doc}`global optimisation guide <index>` for a complete input.
 boundary conditions. It defaults to `true`. Set it to `false` for isolated
 clusters, as in this example.
 
-### preserve_fragments
+### search_units
 
-`preserve_fragments` describes whether tagged groups of atoms should be treated
-as fragments by compatible search operators. It defaults to `true`, which
-requires explicit ASE tags: positive tags identify mobile fragments, and tag 0
-is reserved for substrate atoms. Give independent atoms distinct positive tags
-and atoms in the same fragment a shared tag.
+`search_units.kind` selects the default search unit: `atom` for individual atoms
+or `molecule` (default) for tagged groups. Positive tags identify groups; tag 0
+is reserved for substrate atoms. These settings do not constrain bonds during
+relaxation.
 
-This atomic Cu₈ example sets it to `false` because there are no molecular
-fragments to preserve. Fragment handling belongs to the search operators;
-this setting does not constrain bonds during relaxation or dynamics.
+```yaml
+system:
+  search_units:
+    kind: molecule
+    connectivity:
+      rebuild: false
+      bonds:
+        scale: 1.2
+        overrides:
+          O-H: 1.25  # Absolute distance in Å.
+```
+
+See the {doc}`BH <bh/operators/index>` and {doc}`GA <operators>` operator guides
+for per-operator overrides, supported units, and connectivity rebuilding.
 
 ### search_space
 
@@ -101,7 +110,7 @@ exclude frozen atoms, even when their group explicitly includes them.
 
 Selections are resolved on initial candidates and retained through calculations,
 snapshot selection, and restart. Moving an atom does not change its role.
-Fragment tags remain separate: `preserve_fragments` controls whether an operator
+Fragment tags remain separate: `search_unit_kind` controls whether an operator
 may act on only part of a tagged fragment. New atoms inserted by an exchange
 operator belong to the active group.
 

@@ -42,11 +42,11 @@ is rejected by the minimum-distance checks.
 
 ## atoms, fragments, and substrate
 
-With the default `system.preserve_fragments: true`, all atoms sharing one
+With the default `system.search_units.kind: molecule`, all atoms sharing one
 positive ASE tag receive the same displacement. The mutation therefore moves
 that fragment rigidly without changing its internal geometry. An independently
-tagged atom behaves as a one-atom fragment. Set fragment preservation to
-`false` only when the intended search is atom-wise.
+tagged atom behaves as a one-atom fragment. Set `search_unit_kind: atom`
+on the operator for atom-wise displacements.
 
 Atoms belonging to the GA substrate are not rattled. gdpx obtains the
 substrate, number of mobile atoms, minimum bond distances, fragment mode, and
