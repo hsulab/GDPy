@@ -150,7 +150,7 @@ def preprocess_group_expression(grp_expr: str) -> tuple[str, list[functools.part
     while position < len(tokens):
         token = tokens[position]
         position += 1
-        if token in boundaries or token in {"active", "buffer", "frozen"}:
+        if token in boundaries or token in {"active", "buffer"}:
             compiled.append(token)
             continue
         if token not in SUPPORTED_GROUP_FUNCTIONS:
@@ -186,7 +186,7 @@ def evaluate_group_expression(atoms: Atoms, grp_expr: Optional[str] = None) -> l
                     result = result.union(_eval(value))
                 return result
         elif isinstance(node, ast.Name):
-            if node.id in {"active", "buffer", "frozen"}:
+            if node.id in {"active", "buffer"}:
                 array = atoms.arrays.get("gdpx_" + node.id)
                 if array is None:
                     array = atoms.info.get("data", {}).get("search_space", {}).get(node.id)

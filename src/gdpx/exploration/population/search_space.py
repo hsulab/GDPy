@@ -7,7 +7,7 @@ import numpy as np
 from gdpx.structures.groups import evaluate_group_expression, evaluate_constraint_expression
 from gdpx.providers.configuration import resolve_executor_parameters
 
-ROLES = ('active', 'buffer', 'frozen')
+ROLES = ('active', 'buffer')
 KEY = 'search_space'
 
 
@@ -30,6 +30,7 @@ def membership(atoms):
 def set_membership(atoms, groups):
     for role in ROLES:
         atoms.set_array('gdpx_' + role, np.asarray(groups[role], dtype=bool))
+    atoms.arrays.pop("gdpx_frozen", None)
     persist_membership(atoms)
 
 
@@ -53,8 +54,10 @@ class SearchSpace:
     def __init__(self, definition=None):
         if definition is None:
             definition = {}
+        if isinstance(definition, Mapping) and 'frozen' in definition:
+            raise ValueError('system.search_space.frozen was removed; set constraint in the runtime.')
         if not isinstance(definition, Mapping) or set(definition) - set(ROLES):
-            raise ValueError('system.search_space accepts active, buffer, and frozen group expressions.')
+            raise ValueError('system.search_space accepts active and buffer group expressions.')
         self.definition = copy.deepcopy(dict(definition))
         for role, expression in self.definition.items():
             if expression is not None and (not isinstance(expression, str) or not expression.strip()):
@@ -62,18 +65,8 @@ class SearchSpace:
         self.constraints = []
 
     def prepare_runtime(self, definition):
-        """Supply a missing runtime constraint from an explicit frozen group."""
-        result = copy.deepcopy(definition)
-        frozen = self.definition.get('frozen')
-        executor = result.get('executor', {})
-        params = executor.get('parameters', {})
-        if frozen is not None and params.get('setup', {}).get('constraint', params.get('constraint')) is None:
-            params = executor.setdefault('parameters', {})
-            if any(key in params for key in ('setup', 'stop', 'output')):
-                params.setdefault('setup', {})['constraint'] = frozen
-            else:
-                params['constraint'] = frozen
-        return result
+        """Keep calculation constraints owned by the runtime."""
+        return copy.deepcopy(definition)
 
     def bind_runtime(self, definition, simulation=None):
         executors = [definition['executor']]
@@ -96,24 +89,25 @@ class SearchSpace:
                     if expr is not None:
                         mask[evaluate_group_expression(atoms, expr)] = True
                     groups[role] = mask
-            if self.definition.get('frozen') is None and self.constraints:
-                groups['frozen'][evaluate_constraint_expression(atoms, self.constraints[0])[1]] = True
             if np.any(groups['active'] & groups['buffer']):
                 raise ValueError('search_space.active and buffer must not overlap.')
-            for role in ('active', 'buffer'):
-                if self.definition.get(role) is not None and np.any(groups[role] & groups['frozen']):
-                    raise ValueError(f'search_space.{role} and frozen must not overlap.')
-            set_membership(atoms, groups)
-        # Runtime expressions are compared by membership, never by string spelling.
-        for constraint in self.constraints:
-            if constraint is None and self.definition.get('frozen') is None and not groups['frozen'].any():
-                continue
-            indices = evaluate_constraint_expression(atoms, constraint)[1]
-            if set(indices) != set(np.flatnonzero(groups['frozen'])):
-                raise ValueError('search_space.frozen is inconsistent with runtime constraint; '
-                                 'SA simulation and minimisation must freeze the same atoms.')
         set_membership(atoms, groups)
+        self.fixed_indices(atoms)
         return groups
+
+    def fixed_indices(self, atoms):
+        """Constraints affect motion without changing active/buffer scope."""
+        from ase.constraints import FixAtoms
+        selections = [set(evaluate_constraint_expression(atoms, expr)[1])
+                      for expr in self.constraints]
+        if selections and any(value != selections[0] for value in selections[1:]):
+            raise ValueError('Inconsistent runtime constraints: SA simulation and minimisation '
+                             'must freeze the same atoms.')
+        fixed = selections[0] if selections else set()
+        for constraint in atoms.constraints:
+            if isinstance(constraint, FixAtoms):
+                fixed.update(constraint.get_indices())
+        return sorted(fixed)
 
     def select(self, atoms, expression=None, movable=False):
         groups = self.resolve(atoms)
@@ -123,5 +117,5 @@ class SearchSpace:
             selected = np.zeros(len(atoms), bool)
             selected[evaluate_group_expression(atoms, expression)] = True
         if movable:
-            selected &= ~groups['frozen']
+            selected[self.fixed_indices(atoms)] = False
         return np.flatnonzero(selected).tolist()

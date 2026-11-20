@@ -29,15 +29,15 @@ def test_compatibility_defaults_and_no_tags():
     policy = SearchSpace()
     a = atoms()
     assert policy.select(a) == [2]
-    assert policy.select(a, 'buffer or frozen') == []
+    assert policy.select(a, 'buffer') == []
     b = Atoms('Cu2')
     assert policy.select(b) == [0, 1]
     assert not b.has('tags')
 
 
 def test_named_groups_are_fixed_after_initial_selection():
-    policy = SearchSpace({'active': 'not tag 0', 'buffer': 'index 1', 'frozen': 'index 0'})
-    rt = policy.prepare_runtime(runtime())
+    policy = SearchSpace({'active': 'not tag 0', 'buffer': 'index 1'})
+    rt = policy.prepare_runtime(runtime('index 0'))
     assert rt['executor']['parameters']['setup']['constraint'] == 'index 0'
     policy.bind_runtime(rt)
     a = atoms()
@@ -66,18 +66,16 @@ def test_position_membership_survives_backend_and_database(tmp_path):
     assert policy.select(restored) == [2]
 
 
-def test_frozen_constraints_inferred_and_compared_by_indices():
-    policy = SearchSpace({'frozen': 'tag 0'})
-    policy.bind_runtime(runtime('index 0 1'))
-    assert policy.select(atoms(), 'frozen') == [0, 1]
-    wrong = SearchSpace({'frozen': 'index 0'})
-    wrong.bind_runtime(runtime('index 1'))
-    with pytest.raises(ValueError, match='inconsistent'):
-        wrong.resolve(atoms())
-    inferred = SearchSpace()
-    inferred.bind_runtime(runtime('index 2'))
-    assert inferred.select(atoms()) == [2]
-    assert inferred.select(atoms(), movable=True) == []
+def test_runtime_constraints_filter_motion_not_scope():
+    policy = SearchSpace({'active': 'index 2', 'buffer': 'index 0 1'})
+    policy.bind_runtime(runtime('index 1 2'))
+    a = atoms()
+    assert policy.select(a) == [2]
+    assert policy.select(a, movable=True) == []
+    assert policy.select(a, 'active or buffer', movable=True) == [0]
+    assert set(membership(a)) == {'active', 'buffer'}
+    with pytest.raises(ValueError, match='runtime'):
+        SearchSpace({'frozen': 'index 0'})
 
 
 @pytest.mark.parametrize('definition', [
@@ -90,7 +88,6 @@ def test_invalid_configuration(definition):
 
 @pytest.mark.parametrize('definition', [
     {'active': 'index 1', 'buffer': 'index 1'},
-    {'active': 'index 1', 'frozen': 'index 1'},
 ])
 def test_explicit_groups_do_not_overlap(definition):
     with pytest.raises(ValueError, match='overlap'):
@@ -109,7 +106,8 @@ def test_comparator_defaults_active_and_can_include_zero_tag_buffer():
 
 @pytest.mark.parametrize('group,changed', [(None, [2]), ('active or buffer', [1, 2])])
 def test_ga_mutation_respects_group_and_preserves_tags(group, changed):
-    policy = SearchSpace({'buffer': 'index 1', 'frozen': 'index 0'})
+    policy = SearchSpace({'buffer': 'index 1'})
+    policy.bind_runtime(runtime('index 0'))
     parent = atoms()
     parent.info['confid'] = 1
     before = parent.copy()
@@ -127,7 +125,8 @@ def test_ga_mutation_respects_group_and_preserves_tags(group, changed):
 @pytest.mark.parametrize('group,changed', [(None, [2]), ('active or buffer', [1, 2])])
 def test_bh_rattle_respects_group_and_rollback(group, changed):
     from gdpx.sampling.moves import RattleOperator
-    policy = SearchSpace({'buffer': 'index 1', 'frozen': 'index 0'})
+    policy = SearchSpace({'buffer': 'index 1'})
+    policy.bind_runtime(runtime('index 0'))
     parent = atoms()
     before = parent.copy()
     op = RattleOperator(particles=['Cu'], rattle_strength=.1, rattle_prop=1,
@@ -152,14 +151,14 @@ def test_population_search_preserves_roles_through_generation_and_restart(tmp_pa
     config = yaml.safe_load((root / method / 'cu8.yaml').read_text())
     config['system']['initial'] = {'total_size': 2, 'builder_allocations': [{'builder': 'init', 'size': 2}]}
     config['system']['generation']['total_size'] = 1
-    config['system']['search_space'] = {'active': 'not (tag 0 or tag 1)', 'frozen': 'tag 1'}
+    config['system']['search_space'] = {'active': 'not (tag 0 or tag 1)'}
     config['strategy']['convergence'] = {'generation': 1}
     config['strategy']['use_archive'] = False
     if method == 'genetic_algorithm':
         config['strategy']['reproduction']['size'] = 1
     else:
         config['strategy']['steps_per_chain'] = 1
-    rt = runtime()
+    rt = runtime("tag 1")
     rt['executor']['parameters']['stop']['steps'] = 100
 
     def construct():
@@ -182,12 +181,14 @@ def test_population_search_preserves_roles_through_generation_and_restart(tmp_pa
         groups = membership(candidate)
         assert groups is not None
         assert groups['active'].sum() == 7
-        assert groups['frozen'].sum() == 1
+        assert set(groups) == {'active', 'buffer'}
+        assert len(resumed.population_config.search_space.fixed_indices(candidate)) == 1
 
 
 def test_bh_exchange_assigns_new_atoms_active_and_rolls_back_roles():
     from gdpx.sampling.moves import ExchangeOperator
-    policy = SearchSpace({'buffer': 'index 1', 'frozen': 'index 0'})
+    policy = SearchSpace({'buffer': 'index 1'})
+    policy.bind_runtime(runtime('index 0'))
     parent = atoms()
     policy.resolve(parent)
     original = {key: value.copy() for key, value in parent.arrays.items()}
@@ -204,7 +205,7 @@ def test_bh_exchange_assigns_new_atoms_active_and_rolls_back_roles():
             if len(parent) > 3:
                 inserted = True
                 assert parent.arrays['gdpx_active'][-1]
-                assert not parent.arrays['gdpx_frozen'][-1]
+                assert not parent.arrays['gdpx_buffer'][-1]
             proposal.rollback()
         for key, expected in original.items():
             np.testing.assert_array_equal(parent.arrays[key], expected)
@@ -220,7 +221,8 @@ def test_ga_crossover_preserves_excluded_atoms_and_fragment_tags(group):
     second = first.copy()
     second.positions[[1, 3], 1] += 1
     first.info['confid'], second.info['confid'] = 1, 2
-    policy = SearchSpace({'buffer': 'index 2', 'frozen': 'index 0'})
+    policy = SearchSpace({'buffer': 'index 2'})
+    policy.bind_runtime(runtime('index 0'))
     operator = PeriodicCutAndSpliceCrossover(
         slab=first[first.get_tags() == 0], use_tags=True,
         blmin=closest_distances_generator(first.numbers, .3), rng=np.random.default_rng(42))

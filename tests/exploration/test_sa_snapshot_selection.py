@@ -416,7 +416,9 @@ def test_sa_search_space_freezes_both_stages_and_survives_restart(search):
     source = search()
     config = source.as_dict()
     runtime = config.pop('runtime')
-    config['system']['search_space'] = {'active': 'index 1', 'frozen': 'index 0'}
+    config['system']['search_space'] = {'active': 'index 1'}
+    runtime['executor']['parameters'].setdefault('setup', {})['constraint'] = 'index 0'
+    config['strategy']['simulation']['parameters']['setup']['constraint'] = 'index 0'
     original = copy.deepcopy((config, runtime))
 
     def build():
@@ -433,7 +435,7 @@ def test_sa_search_space_freezes_both_stages_and_survives_restart(search):
     policy = obj.population_config.search_space
     for candidate in obj.get_minimised_candidates():
         assert policy.select(candidate) == [1]
-        assert policy.select(candidate, 'frozen') == [0]
+        assert policy.fixed_indices(candidate) == [0]
         assert candidate.positions[0].tolist() == [4., 5., 5.]
     saved = obj.as_dict()
     runtime = saved.pop('runtime')
@@ -446,11 +448,13 @@ def test_sa_search_space_rejects_different_stage_constraints(search, monkeypatch
     source = search()
     config = source.as_dict()
     runtime = config.pop('runtime')
-    config['system']['search_space'] = {'active': 'index 1', 'frozen': 'index 0'}
+    config['system']['search_space'] = {'active': 'index 1'}
+    runtime['executor']['parameters'].setdefault('setup', {})['constraint'] = 'index 0'
+    config['strategy']['simulation']['parameters']['setup']['constraint'] = 'index 0'
     config['strategy']['simulation']['parameters']['setup']['constraint'] = 'index 1'
     obj = create_exploration(config)
     obj.directory = source.directory
     obj.register_worker(create_worker(runtime))
     monkeypatch.setattr(obj, '_evaluate_stage', lambda *a, **kw: pytest.fail('Calculation started'))
-    with pytest.raises(ValueError, match='inconsistent'):
+    with pytest.raises(ValueError, match='[Ii]nconsistent'):
         obj.run()

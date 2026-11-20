@@ -277,8 +277,8 @@ def test_rebuilding_respects_active_membership_and_reserved_tags():
     frame = Atoms("OHHH", positions=[[0, 0, 0], [0.95, 0, 0], [0, 0.95, 0], [8, 0, 0]],
                   tags=[4, 4, 9, 4], cell=[20]*3)
     groups = dict(active=np.array([True, True, False, True]),
-                  buffer=np.array([False, False, True, False]),
-                  frozen=np.array([True, False, False, False]))
+                  buffer=np.array([False, False, True, False]))
+    frame.set_constraint(FixAtoms(indices=[0]))
     set_membership(frame, groups)
     record = FragmentPolicy().reconcile(frame)
     # Frozen active O is rebuilt; the bonded buffer H is excluded.
