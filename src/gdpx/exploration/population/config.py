@@ -103,8 +103,8 @@ class PopulationConfig:
             self.use_fragments = self.search_units["kind"] == "molecule"
             self.preserve_fragments = self.use_fragments
             self.fragment_detection = dict(enabled=connectivity["rebuild"],
-                bond_ratio=connectivity["bonds"]["scale"],
-                bond_cutoffs=copy.deepcopy(connectivity["bonds"]["overrides"]))
+                bond_ratio=connectivity["bond_scale"],
+                bond_cutoffs=copy.deepcopy(connectivity["bond_overrides"]))
             self.require_tags = connectivity["rebuild"]
         else:
             self._configure_fragments(params)

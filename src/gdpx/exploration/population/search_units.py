@@ -25,16 +25,18 @@ def normalise_search_units(settings):
     settings = _mapping(settings, "system.search_units", {"kind", "connectivity"})
     kind = _kind(settings.get("kind", "molecule"), "system.search_units.kind")
     connectivity = _mapping(settings.get("connectivity", {}),
-                            "system.search_units.connectivity", {"rebuild", "bonds"})
+                            "system.search_units.connectivity", {"rebuild", "bonds", "bond_scale", "bond_overrides"})
     rebuild = connectivity.get("rebuild", False)
     if not isinstance(rebuild, bool):
         raise ValueError("system.search_units.connectivity.rebuild must be a boolean.")
     bonds = _mapping(connectivity.get("bonds", {}),
                      "system.search_units.connectivity.bonds", {"scale", "overrides"})
-    policy = FragmentPolicy(bond_ratio=bonds.get("scale", 1.2),
-                            bond_cutoffs=bonds.get("overrides", {}))
+    if "bonds" in connectivity and {"bond_scale", "bond_overrides"} & connectivity.keys():
+        raise ValueError("Do not combine bonds with bond_scale or bond_overrides.")
+    policy = FragmentPolicy(bond_ratio=connectivity.get("bond_scale", bonds.get("scale", 1.2)),
+                            bond_cutoffs=connectivity.get("bond_overrides", bonds.get("overrides", {})))
     return dict(kind=kind, connectivity=dict(rebuild=rebuild,
-        bonds=dict(scale=policy.bond_ratio, overrides=policy.as_dict()["bond_cutoffs"])))
+        bond_scale=policy.bond_ratio, bond_overrides=policy.as_dict()["bond_cutoffs"]))
 
 
 def pop_operator_search_unit(params, default):

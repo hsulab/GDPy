@@ -311,7 +311,7 @@ def test_nested_fragments_settings_and_canonical_roundtrip():
     engine.worker = SimpleNamespace(as_dict=lambda: {"schema_version": 4})
     saved = engine.as_dict()
     assert saved["system"]["search_units"] == dict(kind="molecule", connectivity=dict(rebuild=True,
-        bonds=dict(scale=1.4, overrides={"H-O": 1.25})))
+        bond_scale=1.4, bond_overrides={"H-O": 1.25}))
     assert not ({"use_fragments", "preserve_fragments", "fragment_detection"} & saved["system"].keys())
     saved.pop("runtime")
     restored = engine_for(saved)
@@ -333,7 +333,7 @@ def test_nested_fragments_defaults_and_legacy_serialization():
     engine.worker = SimpleNamespace(as_dict=lambda: {"schema_version": 4})
     saved = engine.as_dict()["system"]
     assert saved["search_units"] == dict(kind="atom", connectivity=dict(rebuild=True,
-        bonds=dict(scale=1.3, overrides={})))
+        bond_scale=1.3, bond_overrides={}))
     assert "fragment_detection" not in saved and "use_fragments" not in saved
 
 
@@ -363,7 +363,7 @@ def test_nested_fragments_rejects_conflicting_aliases(aliases, section):
 def test_search_units_schema_and_mixed_overrides(kind):
     parameters = config("basin_hopping")
     parameters["system"]["search_units"] = dict(kind=kind, connectivity=dict(rebuild=True,
-        bonds=dict(scale=1.4, overrides={"O-H": 1.25})))
+        bond_scale=1.4, bond_overrides={"O-H": 1.25}))
     parameters["strategy"]["operators"] = [
         dict(method="rattle", search_unit_kind="atom", particles=["H"],
              rattle_prop=1., skip_distance_check=True),
@@ -395,7 +395,7 @@ def test_search_units_schema_and_mixed_overrides(kind):
     engine.worker = SimpleNamespace(as_dict=lambda: {"schema_version": 4})
     saved = engine.as_dict()
     assert saved["system"]["search_units"] == dict(kind=kind, connectivity=dict(rebuild=True,
-        bonds=dict(scale=1.4, overrides={"H-O": 1.25})))
+        bond_scale=1.4, bond_overrides={"H-O": 1.25}))
     assert saved["strategy"]["operators"][0]["search_unit_kind"] == "atom"
     assert "use_fragments" not in saved["strategy"]["operators"][0]
     saved.pop("runtime")
@@ -409,7 +409,7 @@ def test_search_units_defaults():
     parameters["system"]["search_units"] = {}
     engine = engine_for(parameters)
     assert engine.population_config.search_units == dict(kind="molecule",
-        connectivity=dict(rebuild=False, bonds=dict(scale=1.2, overrides={})))
+        connectivity=dict(rebuild=False, bond_scale=1.2, bond_overrides={}))
     assert engine.fragment_policy is None
 
 
