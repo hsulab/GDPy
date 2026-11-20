@@ -35,15 +35,15 @@ system:
   comparator:
     method: interatomic_distance
 
-# Optional: exclude evaluated structures with Cu–Cu contacts below 1.5 Å.
-#   thanos:
-#     - name: restraints
-#       restraints:
-#         - type: contact_count
-#           pair: [Cu, Cu]
-#           max: 0
-#           distance: {min: 0.0, max: 1.5}
-#           scope: all_atoms
+# Exclude evaluated structures with Cu–Cu contacts below 1.5 Å.
+# thanos:
+#   - name: restraints
+#     restraints:
+#       - type: contact_count
+#         pair: [Cu, Cu]
+#         max: 0
+#         distance: {min: 0.0, max: 1.5}
+#         scope: all_atoms
 ```
 
 This example starts from 20 Cu₈ clusters, retains up to 8 distinct candidates,
@@ -203,7 +203,7 @@ Different compositions are treated as distinct. Skipped candidates remain in
 the database, and the retained pool can be smaller than `retained_size` if there
 are not enough distinct candidates.
 
-## optional extinction
+## extinction
 
 `system.thanos` excludes evaluated candidates that violate physical or geometric
 requirements. Uncomment the example rule to mark structures with Cu–Cu contacts
