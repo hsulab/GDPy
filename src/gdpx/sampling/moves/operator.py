@@ -25,6 +25,7 @@ class BaseMCOperator(abc.ABC):
         self,
         region: dict = {},
         group: Optional[str] = None,
+        scope: Optional[str] = None,
         temperature: float = 300.0,
         pressure: float = 1.0,
         covalent_ratio=[0.8, 2.0],
@@ -52,7 +53,11 @@ class BaseMCOperator(abc.ABC):
         self.region = create_region(region_params)
 
         # Check group
-        self.group = group
+        if scope is not None and (not isinstance(scope, str) or not scope.strip()):
+            raise ValueError('scope must be a nonempty group expression.')
+        if scope is not None and group is not None and scope != group:
+            raise ValueError('scope conflicts with the legacy group alias.')
+        self.group = scope if scope is not None else group
 
         # Check thermodynamic parameters
         self.temperature = temperature
@@ -133,6 +138,8 @@ class BaseMCOperator(abc.ABC):
                     atoms.arrays["tags"][atoms.get_tags() == tag] = 0
                 # ASE extends role arrays with zeros for inserted atoms.
                 new = np.flatnonzero(~np.isin(atoms.get_tags(), list(original_tags | set(temporary_tags))))
+                if self.name in {"bond_break", "bond_form"}:
+                    new = np.array([], dtype=int)
                 if len(new):
                     proposal.watch(new, names=("gdpx_active",))
                     atoms.arrays["gdpx_active"][new] = True
@@ -335,7 +342,7 @@ class BaseMCOperator(abc.ABC):
         params = {}
         params["method"] = self.name
         params["region"] = self.region.as_dict()
-        params["group"] = self.group
+        params["scope"] = self.group
         params["temperature"] = self.temperature
         params["pressure"] = self.pressure
         params["use_rotation"] = self.use_rotation

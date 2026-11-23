@@ -27,11 +27,18 @@ class BondOperator(BaseMCOperator):
         super()._propose(atoms, rng)
         distances = dict(getattr(self, "bond_distance_dict", {}))
         distances.update(getattr(self, "custom_pair_distance_dict", None) or {})
+        scoped = {}
+        if self.name == 'bond_form' and hasattr(self, 'search_space'):
+            roles = self.search_space.resolve(atoms)
+            allowed = set(self.search_space.select(atoms, self.group))
+            import numpy as np
+            allowed &= set(np.flatnonzero(roles['active'] | roles['buffer']))
+            scoped['eligible_acceptors'] = allowed
         event, self._extra_info = self.geometry_function(atoms, rng,
             eligible_tags={tag for values in self._curr_tags_dict.values() for tag in values},
             bond_distances=distances, allow_isolated=self.allow_isolated,
             skip_distance_check=self.skip_distance_check, max_random_attempts=self.MAX_RANDOM_ATTEMPTS,
-            before_move=self._transaction.watch, **self.settings)
+            before_move=self._transaction.watch, **scoped, **self.settings)
         if event is None:
             return None
         self._transaction.set_info("bond_change", event)

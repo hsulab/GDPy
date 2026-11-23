@@ -63,6 +63,13 @@ def instantiate_a_genetic_operator(
         raise ValueError("Operator RNGs are managed by the GA engine; remove the 'rng' option.")
     if "n_top" in op_params:
         raise ValueError("n_top is removed from GA configuration; mobile atoms have tag != 0.")
+    if "scope" in op_params:
+        scope = op_params.pop("scope")
+        if not isinstance(scope, str) or not scope.strip():
+            raise ValueError("scope must be a nonempty group expression.")
+        if "group" in op_params and op_params["group"] != scope:
+            raise ValueError("scope conflicts with the legacy group alias.")
+        op_params["group"] = scope
     search_space = specific_params.get("search_space")
     group = op_params.pop("group", None) if search_space is not None else None
     method = op_params.pop("method", None)

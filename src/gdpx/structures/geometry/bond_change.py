@@ -78,7 +78,7 @@ def retag_fragments(atoms, policy, preferred=None, before_move=None):
 
 
 def _find_bond_candidates(atoms, operation, *, particles, bond, cutoffs=(0.0, 3.5),
-                          covalent_ratio=(0.8, 1.2), eligible_tags=None, acceptor_group=None):
+                          covalent_ratio=(0.8, 1.2), eligible_tags=None, acceptor_group=None, eligible_acceptors=None):
     """Find terminal-atom breaks or isolated-atom joins inside the search window.
 
     Only selected positive-tag atoms in the region can move. A stationary
@@ -97,6 +97,8 @@ def _find_bond_candidates(atoms, operation, *, particles, bond, cutoffs=(0.0, 3.
         raise ValueError(f"Invalid acceptor_group expression: {acceptor_group!r}") from exc
     if any(index < 0 or index >= len(atoms) for index in acceptors):
         raise ValueError("acceptor_group contains atom indices outside the structure.")
+    if eligible_acceptors is not None:
+        acceptors &= set(eligible_acceptors)
     bond = tuple(settings["bond"])
     policy = FragmentPolicy(bond_ratio=settings["covalent_ratio"][1])
     graph, _ = policy.graph(atoms, include_substrate=True)
@@ -184,7 +186,7 @@ def form_bond(atoms, rng, *, particles=None, bond=None, cutoffs=(0.0, 3.5),
     return _change_bond(atoms, rng, "form", settings, **kwargs)
 
 
-def _change_bond(atoms, rng, operation, settings, *, eligible_tags=None, bond_distances=None,
+def _change_bond(atoms, rng, operation, settings, *, eligible_tags=None, eligible_acceptors=None, bond_distances=None,
                  allow_isolated=True, skip_distance_check=False,
                  max_random_attempts=1000, before_move=None):
     """Apply geometry only; restore coordinates and tags on failure or error."""
@@ -208,7 +210,8 @@ def _change_bond(atoms, rng, operation, settings, *, eligible_tags=None, bond_di
 
     try:
         retag_fragments(atoms, policy, before_move=record)
-        candidates = _find_bond_candidates(atoms, operation, eligible_tags=eligible_tags, **settings)
+        candidates = _find_bond_candidates(atoms, operation, eligible_tags=eligible_tags,
+            eligible_acceptors=eligible_acceptors, **settings)
         if not candidates:
             result = None, "BondChange_Skipped"
         else:
