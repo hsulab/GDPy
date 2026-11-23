@@ -22,15 +22,15 @@ class RotateOperator(BaseMCOperator):
 
     name = "rotate"
 
-    def __init__(self, particles, max_angle=180.0, center="com", axis=None, **kwargs):
+    def __init__(self, particles=None, max_angle=180.0, center="com", axis=None, **kwargs):
         if (isinstance(max_angle, bool) or not isinstance(max_angle, Real) or
                 not np.isfinite(max_angle) or not 0 < max_angle <= 180):
             raise ValueError("max_angle must be finite and in (0, 180] degrees.")
         if not isinstance(center, str) or center not in {"com", "cop", *atomic_numbers}:
             raise ValueError("center must be 'com', 'cop', or an element symbol.")
-        if not isinstance(particles, (list, tuple)) or not particles or not all(
+        if particles is not None and (not isinstance(particles, (list, tuple)) or not particles or not all(
             isinstance(particle, str) and particle for particle in particles
-        ):
+        )):
             raise ValueError("particles must be a non-empty list of species.")
         if axis is not None:
             axis = np.asarray(axis, dtype=float)
@@ -39,7 +39,7 @@ class RotateOperator(BaseMCOperator):
                 raise ValueError("axis must be a finite, nonzero three-vector.")
             axis = axis / np.linalg.norm(axis)
         super().__init__(**kwargs)
-        self.particles = list(particles)
+        self.particles = None if particles is None else list(particles)
         self.max_angle = float(max_angle)
         self.center = center
         self.axis = None if axis is None else axis.tolist()
@@ -47,7 +47,7 @@ class RotateOperator(BaseMCOperator):
     def _propose(self, atoms, rng):
         super()._propose(atoms, rng)
         eligible_tags = {
-            tag for species, tags in self._curr_tags_dict.items() if species in self.particles for tag in tags
+            tag for species, tags in self._curr_tags_dict.items() if (self.particles is None or species in self.particles) for tag in tags
         }
         groups = {tag: [] for tag in sorted(eligible_tags)}
         for index, tag in enumerate(atoms.get_tags()):
@@ -103,5 +103,5 @@ class RotateOperator(BaseMCOperator):
         return None
 
     def as_dict(self):
-        return dict(super().as_dict(), particles=list(self.particles), max_angle=self.max_angle,
+        return dict(super().as_dict(), particles=None if self.particles is None else list(self.particles), max_angle=self.max_angle,
                     center=self.center, axis=None if self.axis is None else list(self.axis))

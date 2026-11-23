@@ -29,7 +29,7 @@ def infer_unique_atomic_numbers(
     for op in operators:
         # TODO: wee need further unify the names here
         if hasattr(op, "particles"):
-            for p in op.particles:
+            for p in op.particles or []:
                 type_list.extend(list(Formula(p).count().keys()))
         elif hasattr(op, "species"):
             type_list.extend(list(Formula(op.species).count().keys()))

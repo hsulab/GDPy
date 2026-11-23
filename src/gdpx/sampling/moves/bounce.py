@@ -21,7 +21,7 @@ class BounceOperator(BaseMCOperator):
 
     def __init__(
         self,
-        particles: list[str],
+        particles: Optional[list[str]] = None,
         direction: str = "",
         bias_ratio: float = 0.8,
         max_disp: float = 2.0,
@@ -33,7 +33,7 @@ class BounceOperator(BaseMCOperator):
         super().__init__(*args, **kwargs)
 
         self.particles = particles
-        for ptype in self.particles:
+        for ptype in self.particles or []:
             formula = Formula(ptype)
             if sum(formula.count().values()) != 1:
                 raise Exception(f"Bounce only works for a single atom instead of `{ptype}`.")
@@ -68,7 +68,11 @@ class BounceOperator(BaseMCOperator):
         new_atoms = atoms
 
         # Check if the particles are in the atoms
-        particle_indices = self._select_species(atoms, self.particles, rng=rng)
+        particles = self.particles
+        if particles is None:
+            particles = [species for species in self._curr_tags_dict
+                         if sum(Formula(species).count().values()) == 1]
+        particle_indices = self._select_species(atoms, particles, rng=rng)
         if len(particle_indices) == 0:
             # Skip if no particles found
             self._extra_info = "Bounce_Skipped"

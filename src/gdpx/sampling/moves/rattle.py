@@ -17,7 +17,7 @@ class RattleOperator(BaseMCOperator):
 
     name = "rattle"
 
-    def __init__(self, particles, rattle_strength=0.8, rattle_prop=0.4, **kwargs):
+    def __init__(self, particles=None, rattle_strength=0.8, rattle_prop=0.4, **kwargs):
         if not np.isfinite(rattle_strength) or rattle_strength <= 0:
             raise ValueError("rattle_strength must be finite and positive.")
         if not np.isfinite(rattle_prop) or not 0 < rattle_prop <= 1:
@@ -30,7 +30,7 @@ class RattleOperator(BaseMCOperator):
     def _propose(self, atoms, rng):
         super()._propose(atoms, rng)
         eligible = sorted(
-            {tag for species, tags in self._curr_tags_dict.items() if species in self.particles for tag in tags}
+            {tag for species, tags in self._curr_tags_dict.items() if (self.particles is None or species in self.particles) for tag in tags}
         )
         if not eligible:
             self._extra_info = "Rattle_Skipped"
@@ -84,7 +84,7 @@ class RattleOperator(BaseMCOperator):
     def as_dict(self):
         return dict(
             super().as_dict(),
-            particles=list(self.particles),
+            particles=None if self.particles is None else list(self.particles),
             rattle_strength=self.rattle_strength,
             rattle_prop=self.rattle_prop,
         )

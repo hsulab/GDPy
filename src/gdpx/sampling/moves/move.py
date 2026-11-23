@@ -22,7 +22,7 @@ class MoveOperator(BaseMCOperator):
 
     def __init__(
         self,
-        particles: list[str],
+        particles: Optional[list[str]] = None,
         max_disp: float = 2.0,
         *args,
         **kwargs,

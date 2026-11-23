@@ -174,7 +174,7 @@ class BasinHopping(PopulationBasedExploration):
                 raise ValueError(f"BH operator {operator.name!r} does not support search_unit_kind=atom.")
             if not operator.use_fragments:
                 from ase.data import atomic_numbers
-                if any(p not in atomic_numbers for p in operator.particles):
+                if any(p not in atomic_numbers for p in (operator.particles or [])):
                     raise ValueError("Atom-wise BH operators require element symbols in particles.")
         self.fragment_policy = fragment_policy_for(self.operators, self.population_config.fragment_detection)
 
