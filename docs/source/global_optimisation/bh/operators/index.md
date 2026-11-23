@@ -88,7 +88,6 @@ Changing connectivity or effective operator grouping requires a new run.
 | {doc}`adsorbate_exchange` | Exchange adsorbates at configured sites | Exchange settings, required `anchors`; requires `use_ads: true` |
 | {doc}`react` | Propose a reaction between configured species | `reaction` with `particles` and signed `coefficients`; `region`, optional `pressure` and `use_bias` |
 
-See {doc}`bond_change` for combining bond breaking and formation.
 Builder composition ranges control initialization; they do not bound later
 exchange moves.
 
@@ -97,7 +96,6 @@ exchange moves.
 :maxdepth: 1
 
 rattle
-bond_change
 bond_break
 bond_form
 bounce
