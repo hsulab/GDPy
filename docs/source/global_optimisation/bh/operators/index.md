@@ -94,7 +94,6 @@ Changing connectivity or effective operator grouping requires a new run.
 | {doc}`bond_form` | Move one atomic particle to a stationary site | `particles`, `attach`, `cutoffs`, `covalent_ratio` |
 | {doc}`bounce` | Bias an atomic displacement along an axis | `particles`, required `direction` (`+x`, `-x`, `+y`, `-y`, `+z`, `-z`), `bias_ratio`, `max_disp`, `repulsion_strength` |
 | {doc}`adsorbate_exchange` | Exchange adsorbates at configured sites | Exchange settings, required `anchors`; requires `use_ads: true` |
-| {doc}`react` | Propose a reaction between configured species | `reaction` with `particles` and signed `coefficients`; `region`, optional `pressure` and `use_bias` |
 
 Builder composition ranges control initialization; they do not bound later
 exchange moves.
@@ -108,7 +107,6 @@ bond_break
 bond_form
 bounce
 adsorbate_exchange
-react
 ```
 
 ## proposal settings and acceptance
