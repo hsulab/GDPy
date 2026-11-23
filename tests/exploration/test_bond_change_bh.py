@@ -30,6 +30,9 @@ def operators(**settings):
     if settings.get("method", "bond_break") == "bond_break":
         params.update(particles=["H2O"], products=["HO", "H"])
     params.update(settings)
+    if params["method"] == "bond_form":
+        params.pop("bond", None)
+        params.setdefault("acceptor", {"group": "symbol O"})
     ops, _ = parse_operators([params])
     for op in ops:
         op._print = op._debug = lambda *args: None
@@ -196,9 +199,10 @@ def test_interruption_with_split_and_merged_tags_replays_exactly(tmp_path, monke
 def test_form_history_and_acceptor_group_checkpoint_recovery(tmp_path):
     start = water()
     start.positions[2] = [7.5, 5, 5]
+    start.set_tags([0, 1, 2, 1])
 
     def execute(group, pending=False):
-        ops = operators(method="bond_form", particles=["H"], acceptor_group=group)
+        ops = operators(method="bond_form", particles=["H"], acceptor={"group": group})
         frame = start.copy()
         frame.calc = SinglePointCalculator(frame, energy=0., forces=np.zeros((len(frame), 3)))
         return run_hopping_rounds([frame], Worker(pending=pending), ops, [1.], 1,

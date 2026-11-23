@@ -136,8 +136,8 @@ def test_form_does_not_move_an_unselected_partner_when_selected_atom_is_fixed():
 def test_form_wrapper_roundtrip_rollback_and_stationary_acceptor():
     atoms = acceptor_fixture()
     before = {name: values.copy() for name, values in atoms.arrays.items()}
-    op = parse_operators([dict(method="bond_form", particles=["H"], bond="O-H",
-                               acceptor_group="index 1")])[0][0]
+    op = parse_operators([dict(method="bond_form", particles=["H"],
+                               acceptor={"group": "index 1"})])[0][0]
     op._print = op._debug = lambda *args: None
     prepare_operators([op], sorted(set(atoms.numbers)))
     assert parse_operators([op.as_dict()])[0][0].as_dict() == op.as_dict()

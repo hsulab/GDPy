@@ -103,8 +103,8 @@ def test_scope_alias_conflict():
 @pytest.mark.parametrize('scope,valid',[('active',False),('active or buffer',True)])
 def test_bond_form_acceptor_respects_scope(scope,valid):
     a=Atoms('HO',positions=[[5,5,5],[7,5,5]],tags=[1,0],cell=[20]*3,pbc=True)
-    operator=parse_operators([dict(method='bond_form',particles=['H'],bond=['O','H'],
-        scope=scope,acceptor_group='index 1',skip_distance_check=True)])[0][0]
+    operator=parse_operators([dict(method='bond_form',particles=['H'],
+        scope=scope,acceptor={'group':'index 1'},skip_distance_check=True)])[0][0]
     operator.search_space=SearchSpace({'buffer':'index 1'})
     proposal=operator.propose(a,np.random.default_rng(1))
     assert proposal.valid==valid

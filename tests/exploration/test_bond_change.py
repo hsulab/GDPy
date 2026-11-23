@@ -26,6 +26,9 @@ def operator(frame=None, **kwargs):
     if kwargs.get("method", "bond_break") == "bond_break":
         settings.update(particles=["H2O"], products=["HO", "H"])
     settings.update(kwargs)
+    if settings["method"] == "bond_form":
+        settings.pop("bond", None)
+        settings.setdefault("acceptor", {"group": "symbol O"})
     op = parse_operators([settings])[0][0]
     op._print = op._debug = lambda *args: None
     if frame is not None:
@@ -60,8 +63,8 @@ def test_water_break_form_and_exact_rollback():
     proposal = join.propose(frame, np.random.default_rng(3))
     assert proposal.valid
     assert frame.get_distance(*proposal.metadata["bond_change"]["pair"], mic=True) == pytest.approx(0.97)
-    assert set(get_tags_per_species(frame)) == {"O", "H2O"}
-    np.testing.assert_array_equal(frame.get_tags(), [0, 1, 1, 1])
+    # Tags remain search identities until post-relaxation reconciliation.
+    assert set(get_tags_per_species(frame)) == {"O", "HO", "H"}
     proposal.rollback()
     np.testing.assert_array_equal(frame.positions, broken)
 
@@ -83,7 +86,7 @@ def test_surface_hydrogen_keeps_separate_positive_tag(mode):
     frame = Atoms("OH", positions=[[5, 5, 5], [5+distance, 5, 5]], tags=[0, 4], cell=[20]*3)
     frame.set_constraint(FixAtoms(indices=[0]))
     original = frame.positions.copy()
-    op = operator(frame, method=f"bond_{mode}", particles=["H"])
+    op = operator(frame, method=f"bond_{mode}", particles=["H"], scope="index 0 1")
     proposal = op.propose(frame, np.random.default_rng(1))
     assert proposal.valid
     np.testing.assert_array_equal(frame.get_tags(), [0, 4])
@@ -126,18 +129,19 @@ def test_collision_exhaustion_and_exception_restore_tags_positions_info(monkeypa
     frame = water()
     positions, tags, calc = frame.positions.copy(), frame.get_tags(), frame.calc
     frame.positions[2] = [7.5, 5, 5]
+    frame.set_tags([0, 1, 2, 1])
+    tags = frame.get_tags()
     positions = frame.positions.copy()
     op = operator(frame, method="bond_form", particles=["H"], max_random_attempts=2)
-    import gdpx.structures.geometry.bond_change as module
-    monkeypatch.setattr(module, "check_atomic_distances", lambda *args, **kwargs: False)
+    monkeypatch.setattr(frame, "get_distances", lambda *args, **kwargs: np.zeros(len(frame)))
     proposal = op.propose(frame, np.random.default_rng(2))
-    assert not proposal.valid and proposal.diagnostic == "BondChange_Failed"
+    assert not proposal.valid and proposal.diagnostic == "BondForm_Failed"
     np.testing.assert_array_equal(frame.positions, positions)
     np.testing.assert_array_equal(frame.get_tags(), tags)
     assert frame.calc is calc and "bond_change" not in frame.info
     def fail(*args, **kwargs):
         raise RuntimeError("collision checker failed")
-    monkeypatch.setattr(module, "check_atomic_distances", fail)
+    monkeypatch.setattr(frame, "get_distances", fail)
     with pytest.raises(RuntimeError, match="collision checker"):
         op.propose(frame, np.random.default_rng(2))
     np.testing.assert_array_equal(frame.positions, positions)
