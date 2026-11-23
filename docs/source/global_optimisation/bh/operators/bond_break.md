@@ -63,9 +63,8 @@ for finding the split. Require finite bounds with `0 <= min < max` for cutoffs
 and `0 < lower < 1 < upper` for covalent ratios. Shell radius bounds must be
 finite and satisfy `0 < inner <= outer`.
 
-Inputs without `products` retain the legacy behavior: `particles` lists the
-elements of a single terminal atom to detach, and its target distance is
-`1.25 * upper_ratio * covalent_radius_sum`. `acceptor` requires `products`.
+`products` is required; single-atom detachment is expressed using parent and
+product formulas, for example `particles: [H2O]` and `products: [HO, H]`.
 
 (bond-operator-history)=
 
@@ -88,14 +87,5 @@ require atom-order-preserving operators: `bond_break`, `bond_form`, `rotate`,
 `move`, `rattle` or `bounce`. Changing operator kind, arguments or geometry
 version requires a new search directory. The former `method: bond_change` and
 `moving_particles` argument are no longer supported.
-
-## legacy standalone geometry
-
-`gdpx.structures.geometry.bond_change.break_bond(atoms, rng, particles=["H"],
-bond="O-H")` edits coordinates and tags in place and returns an event plus a
-diagnostic. Failed attempts or exceptions restore edits; successful edits stay
-in place. Atom order, constraints, calculator and metadata remain unchanged.
-The caller decides whether to keep the trial and record its event.
-`find_bond_break_candidates` enumerates candidates on reconciled tags.
 
 See {ref}`bh-tio2-water-bond-change` for a water dissociation example.
