@@ -21,8 +21,9 @@ executor:
       - method: move
         particles: [Cu]
         max_disp: 0.2
-        skip_distance_check: false
-        covalent_ratio: [0.8, 2.0]
+        restraints:
+          - name: geometric
+            covalent_ratio: [0.8, 2.0]
         max_random_attempts: 1
     output:
       trajectory:

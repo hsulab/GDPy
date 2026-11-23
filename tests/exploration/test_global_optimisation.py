@@ -195,7 +195,7 @@ def test_bh_grouping_controls_rattle_without_overwriting_tags(use_fragments):
     parameters["system"]["use_fragments"] = use_fragments
     parameters["strategy"]["operators"] = [dict(method="rattle",
         particles=["H2O"] if use_fragments else ["H"],
-        rattle_strength=0.2, rattle_prop=1., skip_distance_check=True)]
+        rattle_strength=0.2, rattle_prop=1., restraints=[])]
     engine = engine_for(parameters)
     atoms = Atoms("OHHO", positions=[[5, 5, 5], [6, 5, 5], [5, 6, 5], [1, 1, 1]],
                   tags=[1, 1, 1, 0], cell=[20]*3, pbc=True)
@@ -248,9 +248,9 @@ def test_bh_operator_grouping_overrides_with_detection(default):
     parameters["system"]["fragment_detection"] = {"enabled": True}
     parameters["strategy"]["operators"] = [
         dict(method="rattle", particles=["H"], use_fragments=False,
-             rattle_prop=1., skip_distance_check=True),
+             rattle_prop=1., restraints=[]),
         dict(method="rattle", particles=["H2O"], use_fragments=True,
-             rattle_prop=1., skip_distance_check=True),
+             rattle_prop=1., restraints=[]),
     ]
     original = copy.deepcopy(parameters)
     engine = engine_for(parameters)
@@ -366,11 +366,11 @@ def test_search_units_schema_and_mixed_overrides(kind):
         bond_scale=1.4, bond_overrides={"O-H": 1.25}))
     parameters["strategy"]["operators"] = [
         dict(method="rattle", search_unit_kind="atom", particles=["H"],
-             rattle_prop=1., skip_distance_check=True),
+             rattle_prop=1., restraints=[]),
         dict(method="rattle", search_unit_kind="molecule", particles=["H2O"],
-             rattle_prop=1., skip_distance_check=True),
+             rattle_prop=1., restraints=[]),
         dict(method="rattle", particles=["H2O"] if kind == "molecule" else ["H"],
-             rattle_prop=1., skip_distance_check=True)]
+             rattle_prop=1., restraints=[])]
     original = copy.deepcopy(parameters)
     engine = engine_for(parameters)
     assert engine.population_config.use_fragments == (kind == "molecule")

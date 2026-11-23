@@ -22,7 +22,7 @@ def water():
 
 def operator(frame=None, **kwargs):
     settings = dict(method="bond_break", particles=["H"], bond=["O", "H"],
-                    allow_isolated=True)
+                    restraints=[dict(name="geometric", allow_isolated=True)])
     if kwargs.get("method", "bond_break") == "bond_break":
         settings.update(particles=["H2O"], detach={"fragment": "H"})
     settings.update(kwargs)
@@ -199,9 +199,10 @@ def test_invalid_settings(settings):
         operator(**settings)
 
 
-def test_conflicting_fragment_policies_are_rejected():
-    with pytest.raises(ValueError, match="same fragment policy"):
-        fragment_policy_for([operator(), operator(covalent_ratio=[0.8, 1.3])])
+def test_local_fragment_policies_can_differ_without_rebuilding_tags():
+    ops = [operator(connectivity={'bond_scale': 1.2}), operator(connectivity={'bond_scale': 1.3})]
+    assert fragment_policy_for(ops) is None
+    assert fragment_policy_for(ops, {'enabled': True, 'bond_ratio': 1.5}).bond_ratio == 1.5
 
 
 def test_hydrogen_bond_uses_its_own_covalent_radii():
@@ -218,7 +219,7 @@ def test_periodic_alias_of_target_distance_is_rejected():
     frame = Atoms("OH", positions=[[0.5, 1, 1], [1.5, 1, 1]], tags=[1, 1], cell=[2.5]*3, pbc=True)
     frame.set_constraint(FixAtoms(indices=[0]))
     positions = frame.positions.copy()
-    op = operator(frame, particles=["HO"], detach={"fragment": "H"}, attach={"radius_scale": [3., 4.]}, cutoffs=[0., 1.2], max_random_attempts=3, skip_distance_check=True)
+    op = operator(frame, particles=["HO"], detach={"fragment": "H"}, attach={"radius_scale": [3., 4.]}, cutoffs=[0., 1.2], max_random_attempts=3, restraints=[])
     proposal = op.propose(frame, np.random.default_rng(1))
     assert not proposal.valid
     np.testing.assert_array_equal(frame.positions, positions)
@@ -227,4 +228,4 @@ def test_periodic_alias_of_target_distance_is_rejected():
 def test_fragment_policy_rejects_topology_changing_operator_mixtures():
     swap = parse_operators([dict(method="swap_type", particles=["Cu", "Ni"], chempots=[0., 0.])])[0][0]
     with pytest.raises(ValueError, match="atom-order-preserving"):
-        fragment_policy_for([operator(), swap])
+        fragment_policy_for([operator(), swap], {"enabled": True})

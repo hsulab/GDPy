@@ -18,8 +18,8 @@ def test_hybrid_emt_cycles_and_saved_cli_input(tmp_path, monkeypatch, name):
     params = yaml.safe_load((EXAMPLES / f"hybrid-{name}.yaml").read_text())
     settings = params["executor"]["parameters"]
     settings["stop"]["steps"] = 2
-    settings["setup"][1]["parameters"]["stop"]["steps"] = 2
-    md = settings["setup"][0]["parameters"]
+    settings["setup"]["stages"][1]["parameters"]["stop"]["steps"] = 2
+    md = settings["setup"]["stages"][0]["parameters"]
     md["stop"]["steps"] = 2
     md["output"]["trajectory"]["period"] = 1
     source = "cu32" if name == "canonical" else "cu16ni16"

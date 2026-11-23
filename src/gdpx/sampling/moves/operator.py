@@ -28,9 +28,8 @@ class BaseMCOperator(abc.ABC):
         scope: Optional[str] = None,
         temperature: float = 300.0,
         pressure: float = 1.0,
-        covalent_ratio=[0.8, 2.0],
-        allow_isolated: bool = False,
-        skip_distance_check: bool = False,
+        restraints=None,
+        connectivity=None,
         use_rotation=True,
         max_random_attempts: int = 1000,
         probability: float = 1.0,
@@ -40,7 +39,8 @@ class BaseMCOperator(abc.ABC):
         Args:
             temperature: Monte Carlo temperature [K].
             pressure: Monte Carlo pressure [bar].
-            covalent_ratio: Minimum and maximum percentages of covalent distance.
+            restraints: Explicit proposal validity checks; empty by default.
+            connectivity: Independent chemical bond settings for local graphs.
 
         """
         super().__init__()
@@ -63,13 +63,14 @@ class BaseMCOperator(abc.ABC):
         self.temperature = temperature
         self.pressure = pressure
 
-        # Neighour settings
-        self.covalent_min = covalent_ratio[0]
-        self.covalent_max = covalent_ratio[1]
-
-        self.allow_isolated = allow_isolated
-
-        self.skip_distance_check = skip_distance_check
+        from gdpx.sampling.restraints import normalise_restraints, normalise_connectivity
+        self.restraints = normalise_restraints(restraints)
+        self.connectivity = normalise_connectivity(connectivity)
+        # Legacy geometry helpers are construction-only; validity is checked once
+        # by the shared proposal restraint evaluator below.
+        self.covalent_min, self.covalent_max = 0.8, 2.0
+        self.allow_isolated = True
+        self.skip_distance_check = True
 
         # Molecular rotation
         self.use_rotation = use_rotation
@@ -101,6 +102,8 @@ class BaseMCOperator(abc.ABC):
         selected = search_space.select(atoms, self.group, movable=True) if search_space is not None else None
         original_tags = set(atoms.get_tags()) if search_space is not None else set()
         proposal = MoveProposal(atoms)
+        before_positions = atoms.positions.copy() if self.restraints else None
+        before_numbers = atoms.numbers.copy() if self.restraints else None
         try:
             attempt = copy.copy(self)
             attempt.region = copy.copy(self.region)
@@ -132,6 +135,16 @@ class BaseMCOperator(abc.ABC):
                         atoms.arrays["tags"] = saved_tags
             else:
                 trial = attempt._propose(atoms, rng)
+            if trial is not None and self.restraints:
+                from gdpx.sampling.restraints import validate_restraints
+                if len(atoms) != len(before_positions):
+                    changed = set(search_space.select(atoms, self.group)) if search_space is not None else set(np.flatnonzero(atoms.get_tags() > 0))
+                    changed.update(range(len(before_positions), len(atoms)))
+                else:
+                    changed = np.flatnonzero(np.any(atoms.positions != before_positions, axis=1) | (atoms.numbers != before_numbers))
+                if not validate_restraints(atoms, self.restraints, changed, use_fragments=not atomic_mode):
+                    trial = None
+                    attempt._extra_info = 'Restraint_Failed'
             if trial is not None and search_space is not None and not atomic_mode:
                 from gdpx.exploration.population.search_space import membership
                 for tag in temporary_tags:
@@ -346,9 +359,8 @@ class BaseMCOperator(abc.ABC):
         params["temperature"] = self.temperature
         params["pressure"] = self.pressure
         params["use_rotation"] = self.use_rotation
-        params["covalent_ratio"] = [self.covalent_min, self.covalent_max]
-        params["allow_isolated"] = self.allow_isolated
-        params["skip_distance_check"] = self.skip_distance_check
+        params["restraints"] = copy.deepcopy(self.restraints)
+        params["connectivity"] = copy.deepcopy(self.connectivity)
         params["probability"] = self.probability
         params["max_random_attempts"] = self.MAX_RANDOM_ATTEMPTS
 

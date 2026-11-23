@@ -83,7 +83,7 @@ def bh_config(tmp_path, initial=2, generations=0):
             'method': 'basin_hopping',
             'convergence': {'generation': generations},
             'use_archive': False,
-            'operators': [{'method': 'move', 'particles': ['Cu'], 'max_disp': 0.05, 'skip_distance_check': True}],
+            'operators': [{'method': 'move', 'particles': ['Cu'], 'max_disp': 0.05, 'restraints': []}],
             'steps_per_chain': 2,
         },
     }

@@ -2,6 +2,10 @@ method: global_optimisation
 random_seed: 41
 system:
   periodic: true
+  search_units:
+    kind: molecule
+    connectivity:
+      rebuild: true
   retained_size: 2
   reference_builder: seeds
   builders:
@@ -31,8 +35,10 @@ strategy:
       center: O
       max_angle: 75.0
       temperature: 500.0
-      covalent_ratio: [0.7, 2.0]
-      allow_isolated: true
+      restraints:
+        - name: geometric
+          covalent_ratio: [0.7, 2.0]
+          allow_isolated: true
       probability: 0.5
     - method: bond_break
       particles: [H2O]
@@ -40,7 +46,10 @@ strategy:
         fragment: H
         bond: [O, H]
       cutoffs: [0.8, 1.2]
-      covalent_ratio: [0.8, 1.2]
+      restraints:
+        - name: geometric
+          covalent_ratio: [0.8, 1.2]
+          allow_isolated: true
       temperature: 500.0
       probability: 0.25
     - method: bond_form
@@ -48,6 +57,9 @@ strategy:
       attach:
         group: "symbol O"
       cutoffs: [1.2, 3.5]
-      covalent_ratio: [0.8, 1.2]
+      restraints:
+        - name: geometric
+          covalent_ratio: [0.8, 1.2]
+          allow_isolated: true
       temperature: 500.0
       probability: 0.25

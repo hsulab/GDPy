@@ -14,8 +14,8 @@ def test_omitted_particles_matches_all_species_and_preserves_scope(method, extra
     seed = Atoms('OHHCuCuCu', positions=[[5,5,5],[6,5,5],[5,6,5],
         [10,10,5],[15,15,5],[20,20,5]], tags=[1,1,1,2,0,0], cell=[30]*3, pbc=True)
     policy = SearchSpace({'buffer': 'index 4'})
-    configs = [dict(method=method, group=group, skip_distance_check=True, **extra),
-               dict(method=method, group=group, skip_distance_check=True,
+    configs = [dict(method=method, group=group, restraints=[], **extra),
+               dict(method=method, group=group, restraints=[],
                     particles=['Cu'] if method == 'bounce' else ['H2O', 'Cu'], **extra)]
     results = []
     for config in configs:

@@ -26,7 +26,7 @@ class BounceMutation(OffspringCreator):
         bias_ratio=0.8,
         max_disp=2.0,
         repulsion_strength=1.0,
-        covalent_ratio=[0.8, 2.0],
+        repulsion_ratio=(0.8, 2.0),
         apply_on_buffer=False,
         num_muts=1,
         use_tags=True,
@@ -61,7 +61,10 @@ class BounceMutation(OffspringCreator):
         self.nlist_prototype = functools.partial(NeighborList, **neighlist)
 
         self.bond_distance_dict = bond_distance_dict
-        self.covalent_ratio = covalent_ratio
+        from gdpx.structures.geometry.bond_change import _bounds
+        self.covalent_ratio = _bounds(repulsion_ratio, 'repulsion_ratio')
+        if not 0 < self.covalent_ratio[0] < self.covalent_ratio[1]:
+            raise ValueError('repulsion_ratio requires 0 < lower < upper.')
 
         self.use_tags = use_tags
         if not self.use_tags:

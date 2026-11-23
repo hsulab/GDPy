@@ -1,3 +1,4 @@
+from gdpx.structures.geometry.spatial import check_atomic_distances
 import copy
 import functools
 from typing import Any, Optional, Union
@@ -176,6 +177,7 @@ class ExchangeMutation(OffspringCreator):
                     region=self.region,
                     covalent_ratio=self.covalent_ratio,
                     bond_distance_dict=self.bond_distance_dict,
+                    check_distance_func=None if getattr(self, "skip_distance_check", False) else check_atomic_distances,
                     max_attempts=self.max_attempts,
                     rng=self.rng,
                 )
@@ -202,7 +204,8 @@ class ExchangeMutation(OffspringCreator):
                         find_sites_func=find_sites_func,
                         covalent_ratio=self.covalent_ratio,
                         bond_distance_dict=self.bond_distance_dict,
-                        max_attempts=self.max_attempts,
+                        check_distance_func=None if getattr(self, "skip_distance_check", False) else check_atomic_distances,
+                    max_attempts=self.max_attempts,
                         rng=self.rng,
                     )
                 else:

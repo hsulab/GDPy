@@ -166,7 +166,7 @@ class BasinHopping(PopulationBasedExploration):
         grouping = [pop_operator_search_unit(params, self.population_config.use_fragments)
                     for params in operator_params]
         self.population_config.require_tags |= any(grouping)
-        self.operators, self.op_probs = parse_operators(operator_params)
+        self.operators, self.op_probs = parse_operators(operator_params, connectivity=self.population_config.search_units["connectivity"])
         for operator, use_fragments in zip(self.operators, grouping):
             operator.search_space = self.population_config.search_space
             operator.use_fragments = use_fragments

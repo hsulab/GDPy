@@ -75,7 +75,7 @@ class Worker:
 def run(path, worker, rng=None, ops=None, steps=1):
     ops = operators() if ops is None else ops
     return run_hopping_rounds([water()], worker, ops, [1.]*len(ops), steps,
-                              np.random.default_rng(9) if rng is None else rng, path)
+                              np.random.default_rng(9) if rng is None else rng, path, fragment_detection={"enabled": True})
 
 
 @pytest.mark.parametrize("energy,accepted", [(0., True), (100., False)])
@@ -111,10 +111,10 @@ def test_relaxation_recombines_proposed_break_and_preserves_history(tmp_path):
 
 def test_rotation_trial_also_reconciles_fragments(tmp_path):
     rotate = parse_operators([dict(method="rotate", particles=["H2O"], center="O",
-                                   max_angle=45, axis=[0, 0, 1], skip_distance_check=True)])[0][0]
+                                   max_angle=45, axis=[0, 0, 1], restraints=[])])[0][0]
     bond = operators()[0]
     result = run_hopping_rounds([water()], Worker(relax="split"), [rotate, bond], [1., 0.], 1,
-                                np.random.default_rng(9), tmp_path)
+                                np.random.default_rng(9), tmp_path, fragment_detection={"enabled": True})
     assert "HO" in get_tags_per_species(result.endpoints[0])
     assert "H2O" not in get_tags_per_species(result.endpoints[0])
     assert "bond_change" not in result.endpoints[0].info
@@ -156,14 +156,14 @@ def test_resume_rejects_checkpoint_without_geometry_version(tmp_path):
 
 
 @pytest.mark.parametrize("settings", [
-    dict(covalent_ratio=[0.8, 1.3]), dict(cutoffs=[0.8, 2.5]),
+    dict(restraints=[dict(name="geometric", covalent_ratio=[0.8, 1.3])]), dict(cutoffs=[0.8, 2.5]),
     dict(detach={"fragment":"HO"}), dict(bond="O-O"),
 ])
 def test_resume_rejects_changed_or_removed_bond_policy(tmp_path, settings):
     run(tmp_path, Worker(pending=True))
     with pytest.raises(ValueError, match="Incompatible bond_change"):
         run(tmp_path, Worker(), ops=operators(**settings))
-    move = parse_operators([dict(method="move", particles=["H"], skip_distance_check=True)])[0]
+    move = parse_operators([dict(method="move", particles=["H"], restraints=[])])[0]
     with pytest.raises(ValueError, match="Incompatible bond_change"):
         run(tmp_path, Worker(), ops=move)
 
@@ -209,7 +209,7 @@ def test_form_history_and_acceptor_group_checkpoint_recovery(tmp_path):
         frame = start.copy()
         frame.calc = SinglePointCalculator(frame, energy=0., forces=np.zeros((len(frame), 3)))
         return run_hopping_rounds([frame], Worker(pending=pending), ops, [1.], 1,
-                                  np.random.default_rng(9), tmp_path)
+                                  np.random.default_rng(9), tmp_path, fragment_detection={"enabled": True})
 
     assert execute("index 1", pending=True).status is EvaluationStatus.PENDING
     with pytest.raises(ValueError, match="Incompatible bond_change"):
@@ -231,7 +231,7 @@ def test_changing_operator_kind_requires_a_fresh_checkpoint(tmp_path):
 @pytest.mark.parametrize("energy,accepted", [(0., True), (100., False)])
 def test_rattle_only_rebuilds_relaxed_fragments_when_enabled(tmp_path, rebuild, energy, accepted):
     ops, probabilities = parse_operators([dict(method="rattle", particles=["H2O"],
-        rattle_strength=0.01, rattle_prop=1., skip_distance_check=True)])
+        rattle_strength=0.01, rattle_prop=1., restraints=[])])
     result = run_hopping_rounds([water()], Worker(energy, relax="split"), ops, probabilities, 1,
         np.random.default_rng(9), tmp_path, fragment_detection={"enabled": rebuild})
     trial = list(ase.db.connect(tmp_path / "history.db").select())[-1]
@@ -244,7 +244,7 @@ def test_rattle_only_rebuilds_relaxed_fragments_when_enabled(tmp_path, rebuild, 
 
 def test_rattle_rebuild_pending_resume_and_setting_change(tmp_path):
     ops, probabilities = parse_operators([dict(method="rattle", particles=["H2O", "HO", "H"],
-        rattle_strength=0.01, rattle_prop=1., skip_distance_check=True)])
+        rattle_strength=0.01, rattle_prop=1., restraints=[])])
     def execute(path, pending=False, rebuild=True):
         return run_hopping_rounds([water()], Worker(pending=pending, relax="split"),
             ops, probabilities, 2, np.random.default_rng(9), path, fragment_detection={"enabled": rebuild})
@@ -264,7 +264,7 @@ def test_rattle_rebuild_pending_resume_and_setting_change(tmp_path):
 ])
 def test_detection_cutoffs_control_relaxed_tags_and_checkpoint(tmp_path, settings, split):
     ops, probabilities = parse_operators([dict(method="rattle", particles=["H2O"],
-        rattle_strength=0.01, rattle_prop=1., skip_distance_check=True)])
+        rattle_strength=0.01, rattle_prop=1., restraints=[])])
     detection = dict(enabled=True, **settings)
     def execute(detection, pending=False):
         return run_hopping_rounds([water()], Worker(pending=pending, relax="split"),
@@ -316,8 +316,19 @@ def test_chain_start_does_not_rebuild_tags(tmp_path, monkeypatch):
         return original(self, atoms)
     monkeypatch.setattr(FragmentPolicy, 'reconcile', counted)
     ops, probs = parse_operators([dict(method='rattle', particles=['H2O'],
-        rattle_strength=0.01, rattle_prop=1., skip_distance_check=True)])
+        rattle_strength=0.01, rattle_prop=1., restraints=[])])
     result = run_hopping_rounds([water()], Worker(relax='split'), ops, probs, 1,
         np.random.default_rng(9), tmp_path, fragment_detection={'enabled': True})
     assert len(calls) == 1  # Only the evaluated trial, never the chain start.
     assert 'HO' in get_tags_per_species(result.endpoints[0])
+
+
+def test_bond_history_and_constraints_survive_without_rebuilding(tmp_path):
+    result = run_hopping_rounds([water()], Worker(relax='recombine'), operators(), [1.],
+        1, np.random.default_rng(9), tmp_path, fragment_detection={'enabled': False})
+    endpoint = result.endpoints[0]
+    assert len(endpoint.constraints[0].get_indices()) == 2
+    assert 'HO' in get_tags_per_species(endpoint)  # Keep proposal tags, not relaxed connectivity.
+    row = list(ase.db.connect(tmp_path / 'history.db').select())[-1]
+    assert row.data['bond_change']['operation'] == 'break'
+    assert 'fragment_changes' not in row.data

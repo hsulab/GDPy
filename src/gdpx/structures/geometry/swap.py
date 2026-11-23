@@ -63,6 +63,7 @@ def swap_particles_by_step(
     intra_bond_pairs: list[tuple[int, int]] = [],
     swap_pairs: Optional[list[tuple[str, str]]] = None,
     max_attempts: Optional[int] = None,
+    check_distances: bool = True,
     rng: np.random.Generator = np.random.default_rng(),
 ) -> tuple[Optional[Atoms], str]:
     """Swap particles several times.
@@ -161,7 +162,7 @@ def swap_particles_by_step(
 
         # Check if the new structure is valid
         atomic_indices = [*pick_one, *pick_two]
-        if check_atomic_distances(
+        if not check_distances or check_atomic_distances(
             candidate,
             covalent_ratio=covalent_ratio,
             bond_distance_dict=bond_distance_dict,

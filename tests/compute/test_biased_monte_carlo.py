@@ -22,7 +22,7 @@ def config():
 def test_defaults_optimizer_scheduler_and_roundtrip():
     source = config()
     setup = source["executor"]["parameters"]["setup"]
-    setup["operators"][0].pop("skip_distance_check")
+    setup["operators"][0].pop("restraints")
     setup["evaluation"]["optimizer"] = {"name": "bfgs", "parameters": {"maxstep": .1}}
     setup["evaluation"]["scheduler"] = {"provider": "pbs"}
     source["scheduler"] = {"provider": "slurm"}
@@ -35,7 +35,7 @@ def test_defaults_optimizer_scheduler_and_roundtrip():
     assert engine.worker.runtime.config.executor.provider == "ase"
     assert engine.worker.runtime.config.executor.method == "min"
     assert engine.worker.driver.setting.driver_cls.keywords["maxstep"] == .1
-    assert not engine.operators[0].skip_distance_check
+    assert engine.operators[0].restraints == []
     assert engine.worker.runtime.config.potential == runtime.config.potential
     assert resolve_runtime(engine.as_dict()).executor.as_dict() == engine.as_dict()
     assert source == original
@@ -94,8 +94,8 @@ def test_hmc_and_conventional_mc_keep_restrictions():
         source = sampling_config(method)
         params = source["executor"]["parameters"]
         mc = params["setup"]["stages"][1]["parameters"] if method == "hybrid_monte_carlo" else params
-        mc["setup"]["operators"][0]["skip_distance_check"] = False
-        with pytest.raises(ValueError, match="skip_distance_check"):
+        mc["setup"]["operators"][0]["restraints"] = [{"name": "geometric"}]
+        with pytest.raises(ValueError, match="empty restraints"):
             resolve_runtime(source)
     source = sampling_config("hybrid_monte_carlo")
     child = config()["executor"]
@@ -142,7 +142,7 @@ def test_acceptance_uses_relaxed_endpoints(tmp_path, monkeypatch, accept):
 def test_filtered_proposals_consume_steps_without_minimisation(tmp_path):
     source = config()
     op = source["executor"]["parameters"]["setup"]["operators"][0]
-    op.update(skip_distance_check=False, covalent_ratio=[10., 20.], max_random_attempts=1)
+    op.update(restraints=[dict(name="geometric", covalent_ratio=[10.,20.])], max_random_attempts=1)
     engine = resolve_runtime(source).executor
     engine.directory = tmp_path
     assert engine.run(copper()) is RunState.FINISHED

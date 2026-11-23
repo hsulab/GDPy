@@ -120,6 +120,7 @@ class SwapMutation(OffspringCreator):
                 mutant,
                 identities=valid_identities,
                 num_swaps=num_swaps,
+                check_distances=not getattr(self, 'skip_distance_check', False),
                 bond_distance_dict=self.bond_distance_dict,
                 covalent_ratio=self.covalent_ratio,
                 intra_bond_pairs=intra_bond_pairs,

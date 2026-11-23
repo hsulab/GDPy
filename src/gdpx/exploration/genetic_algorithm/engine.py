@@ -719,6 +719,7 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
                 ...
 
         specific_params: dict[str, Any] = dict(
+            connectivity=self.population_config.search_units["connectivity"],
             slab=self.da.get_substrate(),
             used_modes_file=self.directory / self.CALC_DIRNAME / "used_modes.json",  # SoftMutation
             pbc=self.periodic,

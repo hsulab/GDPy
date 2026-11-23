@@ -60,15 +60,11 @@ def resolve_monte_carlo_system(setup, operators, method_name="monte_carlo"):
             raise ValueError(
                 "Move operator temperature and chempots to parameters.setup.ensemble."
             )
-        if method_name != "biased_monte_carlo" and operator.get("skip_distance_check", True) is not True:
-            raise ValueError(
-                "MC ensembles require skip_distance_check: true because "
-                "distance-filtered proposals break detailed balance; use biased_monte_carlo for filtered MC proposals."
-            )
-        if method_name != "biased_monte_carlo":
-            operator["skip_distance_check"] = True
-        elif not isinstance(operator.get("skip_distance_check", False), bool):
-            raise ValueError("skip_distance_check must be a boolean.")
+        from gdpx.sampling.restraints import normalise_restraints, reject_legacy_geometry
+        reject_legacy_geometry(operator)
+        operator['restraints'] = normalise_restraints(operator.get('restraints'))
+        if method_name != 'biased_monte_carlo' and operator['restraints']:
+            raise ValueError('Standard monte_carlo requires empty restraints; use biased_monte_carlo for restrained proposals.')
         operator["temperature"] = float(temperature)
         name = operator.get("method", "move")
         particles = operator.get("particles", [])

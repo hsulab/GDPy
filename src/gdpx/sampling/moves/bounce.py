@@ -26,6 +26,7 @@ class BounceOperator(BaseMCOperator):
         bias_ratio: float = 0.8,
         max_disp: float = 2.0,
         repulsion_strength: float = 1.0,
+        repulsion_ratio=(0.8, 2.0),
         *args,
         **kwargs,
     ):
@@ -46,6 +47,10 @@ class BounceOperator(BaseMCOperator):
         if not (0.0 < self.bias_ratio <= 1.0):
             raise Exception(f"{self.__class__.__name__} bias_ratio should be between 0.0 and 1.0.")
 
+        from gdpx.structures.geometry.bond_change import _bounds
+        self.repulsion_ratio = _bounds(repulsion_ratio, 'repulsion_ratio')
+        if not 0 < self.repulsion_ratio[0] < self.repulsion_ratio[1]:
+            raise ValueError('repulsion_ratio requires 0 < lower < upper.')
         self.repulsion_strength = repulsion_strength
 
         self.max_disp = max_disp
@@ -79,7 +84,7 @@ class BounceOperator(BaseMCOperator):
             return None
 
         # Initialise the neighbor list
-        nlist = self.nlist_prototype(self.covalent_max * np.array(natural_cutoffs(new_atoms)))
+        nlist = self.nlist_prototype(self.repulsion_ratio[1] * np.array(natural_cutoffs(new_atoms)))
 
         # Find tag atoms
         particle = new_atoms[particle_indices]
@@ -95,7 +100,7 @@ class BounceOperator(BaseMCOperator):
             max_disp=self.max_disp,
             strength=self.repulsion_strength,
             nlist=nlist,
-            covalent_ratio=(self.covalent_min, self.covalent_max),
+            covalent_ratio=self.repulsion_ratio,
             bond_distance_dict=self.bond_distance_dict,  # type: ignore
             rng=rng,
             before_move=self._transaction.watch,
@@ -121,6 +126,7 @@ class BounceOperator(BaseMCOperator):
         params["direction"] = self.direction
         params["max_disp"] = self.max_disp
         params["bias_ratio"] = self.bias_ratio
+        params["repulsion_ratio"] = self.repulsion_ratio
         params["repulsion_strength"] = self.repulsion_strength
 
         return params

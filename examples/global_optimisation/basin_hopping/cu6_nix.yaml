@@ -39,14 +39,18 @@ strategy:
         method: sphere
         origin: [10.0, 10.0, 10.0]
         radius: 3.0
-      covalent_ratio: [0.7, 2.0]
+      restraints:
+        - name: geometric
+          covalent_ratio: [0.7, 2.0]
       max_random_attempts: 100
       probability: 0.7
     - method: move
       particles: [Cu, Ni]
       temperature: 1000.0
       max_disp: 0.8
-      covalent_ratio: [0.7, 2.0]
+      restraints:
+        - name: geometric
+          covalent_ratio: [0.7, 2.0]
       max_random_attempts: 100
       probability: 0.3
   steps_per_chain: 8

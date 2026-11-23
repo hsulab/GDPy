@@ -171,12 +171,13 @@ class AtomicGraph:
         ratio: float = 1.03,
         skin: float = 0.0,
         ignored_bonds: Optional[list[str]] = None,
+        bond_distance_dict: Optional[dict] = None,
     ) -> None:
         """"""
         group_indices = group_indices if group_indices is not None else list(range(len(self._atoms)))
 
         if cutoff is None:
-            bond_distance_dict = get_bond_distance_dict(self._atoms, ratio=ratio, skin=skin)
+            bond_distance_dict = bond_distance_dict or get_bond_distance_dict(self._atoms, ratio=ratio, skin=skin)
             cutoff = max(bond_distance_dict.values())
             self._neigh = prune_neighbour_data_by_bond_distance(
                 self._atoms,

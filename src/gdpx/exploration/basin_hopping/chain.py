@@ -132,6 +132,7 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
     fragment_policy = fragment_policy_for(operators, fragment_detection)
     bond_settings = [dict(index=i, version=op.geometry_version, settings=op.as_dict()) for i, op in enumerate(operators)
                      if op.name in BOND_OPERATORS] or None
+    proposal_policies = [dict(restraints=op.restraints, connectivity=op.connectivity) for op in operators]
     # Standalone coordinators use an ASE history database. The engine disables
     # this because record_trial already persists structures in candidates.db.
     history = None
@@ -158,6 +159,8 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
             raise ValueError("Incompatible use_fragments checkpoint settings; start a new run.")
         if context.get("bond_change_settings") != bond_settings:
             raise ValueError("Incompatible bond_change checkpoint settings; use the original recipe or start a new run.")
+        if context.get('proposal_policies') != proposal_policies:
+            raise ValueError('Incompatible proposal restraints/connectivity; start a new run.')
         if random_streams is not None:
             random_streams.restore(context["random_states"])
     else:
@@ -171,6 +174,7 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
                        random_states=random_streams.snapshot() if random_streams is not None else {})
         if bond_settings is not None:
             context["bond_change_settings"] = bond_settings
+        context["proposal_policies"] = copy.deepcopy(proposal_policies)
         context["fragment_detection"] = fragment_detection
         context["use_fragments"] = [getattr(op, "use_fragments", True) for op in operators]
         _commit(directory, 0, atoms, states, rng, mcsteps, context)
@@ -266,7 +270,7 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
                     log_outcomes.append("invalid proposal; no evaluation")
                 continue
             trial = results[index]
-            if fragment_policy is not None:
+            if fragment_policy is not None or operators[entry["operator"]].name in BOND_OPERATORS:
                 if len(trial) != len(atoms[index]) or (trial.numbers != atoms[index].numbers).any():
                     raise ValueError("Fragment reconciliation requires workers to preserve atom order and composition.")
                 trial.set_constraint(atoms[index].constraints)
@@ -274,10 +278,10 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
             if entry.get("search_space") is not None:
                 from ..population.search_space import set_membership
                 set_membership(trial, entry["search_space"])
+            trial.info.pop("bond_change", None)
+            if "bond_change" in entry["metadata"]:
+                trial.info["bond_change"] = copy.deepcopy(entry["metadata"]["bond_change"])
             if fragment_policy is not None:
-                trial.info.pop("bond_change", None)
-                if "bond_change" in entry["metadata"]:
-                    trial.info["bond_change"] = copy.deepcopy(entry["metadata"]["bond_change"])
                 fragment_policy.reconcile(trial)
             trial_energy = trial.get_potential_energy()
             accepted = operators[entry["operator"]].acceptance.accept(

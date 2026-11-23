@@ -69,7 +69,7 @@ def test_shell_range_and_periodic_distance():
 
 
 @pytest.mark.parametrize('kwargs', [dict(bond=['H','O']), dict(acceptor_group='symbol O'),
-    dict(attach={'method':'shell'}), dict(attach={'radius_scale':[1.,1.3]}),
+    dict(attach={'method':'shell'}), dict(attach={'radius_scale':[1.3,1.]}),
     dict(attach={'group':''})])
 def test_invalid_or_removed_arguments(kwargs):
     with pytest.raises((ValueError, TypeError)):

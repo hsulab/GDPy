@@ -28,7 +28,7 @@ def select_operator(operators: list, probs: list[float], rng: np.random.Generato
     return op
 
 
-def parse_operators(op_params: list[dict]):
+def parse_operators(op_params: list[dict], connectivity=None):
     """Parse parameters for various operators.
 
     Includes single-particle moves, collective rattles, swaps, and exchanges.
@@ -39,6 +39,9 @@ def parse_operators(op_params: list[dict]):
         param = copy.deepcopy(raw_param)
         if "prob" in param:
             raise ValueError("Legacy operator key 'prob' is not supported; use 'probability'.")
+        from gdpx.sampling.restraints import reject_legacy_geometry, normalise_connectivity
+        reject_legacy_geometry(param)
+        param['connectivity'] = normalise_connectivity(param.get('connectivity'), connectivity)
         name = param.pop("method", "move")
         prob = param.get("probability", 1.0)
         if name == "move":

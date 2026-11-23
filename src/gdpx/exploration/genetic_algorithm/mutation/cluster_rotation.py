@@ -125,7 +125,12 @@ class ClusterRotationMutation(OffspringCreator):
 
         if num_group_atoms > 0:
             graph_builder = AtomicGraph(mutant, graph_type="partial")
-            graph_builder.build(group_indices=group_indices, ratio=self.graph_neigh_ratio)
+            distances = None
+            if hasattr(self, 'fragment_policy'):
+                from ase.data import chemical_symbols
+                types = set(mutant.numbers)
+                distances = {(i, j): self.fragment_policy.cutoff((chemical_symbols[i], chemical_symbols[j])) for i in types for j in types}
+            graph_builder.build(group_indices=group_indices, ratio=self.graph_neigh_ratio, bond_distance_dict=distances)
             clusters = graph_builder.get_clusters(rebuild=True)
 
             num_clusters = len(clusters)
@@ -155,7 +160,7 @@ class ClusterRotationMutation(OffspringCreator):
                     rel_pos = cluster.positions - cluster_centre
                     rot_pos = rel_pos @ rotation_matrix.T + cluster_centre
                     mutant.positions[host_indices] = rot_pos
-                    if check_geometry_func(
+                    if getattr(self, 'skip_distance_check', False) or check_geometry_func(
                         mutant,
                         atomic_indices=host_indices,
                         excluded_pairs=intra_bond_pairs,

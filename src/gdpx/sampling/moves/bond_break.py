@@ -21,7 +21,7 @@ def formula(value):
     return counts
 
 
-def _settings(particles, detach, attach, cutoffs, covalent_ratio):
+def _settings(particles, detach, attach, cutoffs):
     if not isinstance(particles, (list, tuple)) or not particles:
         raise ValueError('particles must list parent molecular formulas.')
     if not isinstance(detach, Mapping) or 'fragment' not in detach:
@@ -36,9 +36,9 @@ def _settings(particles, detach, attach, cutoffs, covalent_ratio):
     bond = detach.get('bond')
     pair = None if bond is None else list(element_pair(bond.split('-') if isinstance(bond, str) else bond))
     from gdpx.structures.geometry.bond_change import _bounds
-    window, ratios = _bounds(cutoffs, 'cutoffs'), _bounds(covalent_ratio, 'covalent_ratio')
-    if not 0 <= window[0] < window[1] or not 0 < ratios[0] < 1 < ratios[1]:
-        raise ValueError('Invalid cutoffs or covalent_ratio bounds.')
+    window = _bounds(cutoffs, 'cutoffs')
+    if not 0 <= window[0] < window[1]:
+        raise ValueError('Invalid cutoffs bounds.')
     destination = {} if attach is None else attach
     if not isinstance(destination, Mapping) or destination.keys() - {'method', 'group', 'radius_scale'}:
         raise ValueError('attach accepts method, group and radius_scale.')
@@ -53,7 +53,7 @@ def _settings(particles, detach, attach, cutoffs, covalent_ratio):
         raise ValueError('radius_scale must satisfy 0 < inner <= outer.')
     destination['radius_scale'] = radii
     return dict(particles=list(particles), detach=dict(fragment=detach["fragment"], bond=pair),
-                attach=destination, cutoffs=window, covalent_ratio=ratios)
+                attach=destination, cutoffs=window)
 
 
 def _propose_fragment(operator, atoms, rng):
@@ -131,11 +131,9 @@ def _propose_fragment(operator, atoms, rng):
         original = atoms.positions[part].copy()
         operator._transaction.watch(part)
         atoms.positions[part] += target - atoms.positions[moving]
-        others = sorted(set(range(len(atoms))) - set(part))
         distances = atoms.get_all_distances(mic=True)
-        separated = np.all(distances[np.ix_(part, rest)] > operator.covalent_max * (radii[part,None] + radii[rest]))
-        collision_free = operator.skip_distance_check or np.all(distances[np.ix_(part, others)] >= operator.covalent_min * (radii[part,None] + radii[others]))
-        if separated and collision_free and np.isclose(distances[center,moving], distance):
+        separated = all(distances[i, j] > operator.fragment_policy.cutoff((atoms[i].symbol, atoms[j].symbol)) for i in part for j in rest)
+        if separated and np.isclose(distances[center,moving], distance):
             operator._transaction.watch(part, names=('tags',))
             new_tag = int(tags.max()) + 1
             atoms.arrays['tags'][part] = new_tag
@@ -155,14 +153,14 @@ class BondBreakOperator(BondOperator):
     """Split a parent particle and translate its detached fragment."""
 
     name = "bond_break"
-    geometry_version = 6
+    geometry_version = 7
 
     def __init__(self, particles=None, detach=None, cutoffs=(0.0, 3.5),
-                 covalent_ratio=(0.8, 1.2), attach=None, **kwargs):
+                 attach=None, **kwargs):
         reject_obsolete_arguments(kwargs)
         if {'products', 'bond', 'acceptor'} & kwargs.keys():
             raise TypeError('bond_break uses detach.fragment, detach.bond and attach instead of products, bond and acceptor.')
-        settings = _settings(particles, detach, attach, cutoffs, covalent_ratio)
+        settings = _settings(particles, detach, attach, cutoffs)
         super().__init__(settings, **kwargs)
 
     def _propose(self, atoms, rng):

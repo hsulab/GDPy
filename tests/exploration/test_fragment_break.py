@@ -8,7 +8,7 @@ from gdpx.exploration.population.search_space import SearchSpace
 
 def op(**kwargs):
     settings = dict(method='bond_break', particles=['H2O'], detach={'fragment':'H'},
-                    skip_distance_check=True)
+                    restraints=[])
     settings.update(kwargs)
     result = parse_operators([settings])[0][0]
     result.search_space = SearchSpace({'buffer': 'index 3'})
@@ -104,7 +104,7 @@ def test_scope_alias_conflict():
 def test_bond_form_acceptor_respects_scope(scope,valid):
     a=Atoms('HO',positions=[[5,5,5],[7,5,5]],tags=[1,0],cell=[20]*3,pbc=True)
     operator=parse_operators([dict(method='bond_form',particles=['H'],
-        scope=scope,attach={'group':'index 1'},skip_distance_check=True)])[0][0]
+        scope=scope,attach={'group':'index 1'},restraints=[])])[0][0]
     operator.search_space=SearchSpace({'buffer':'index 1'})
     proposal=operator.propose(a,np.random.default_rng(1))
     assert proposal.valid==valid

@@ -102,10 +102,15 @@ class CavityExchangeOperator(BasicExchangeOperator):
     MAX_RANDOM_TAG: int = 100_000
 
     def __init__(
-        self, num_trials: int, cavity_distance: Optional[tuple[float, Optional[float]]] = None, *args, **kwargs
+        self, num_trials: int, cavity_distance: Optional[tuple[float, Optional[float]]] = None, cavity_ratio=(0.8, 2.0), *args, **kwargs
     ):
         """"""
         super().__init__(*args, **kwargs)
+        from gdpx.structures.geometry.bond_change import _bounds
+        self.cavity_ratio = _bounds(cavity_ratio, 'cavity_ratio')
+        if not 0 < self.cavity_ratio[0] < self.cavity_ratio[1]:
+            raise ValueError('cavity_ratio requires 0 < lower < upper.')
+
 
         if self.particles[0] not in chemical_symbols:
             raise Exception("CavityExchangeOperator only supports single-atom particles.")
@@ -113,7 +118,7 @@ class CavityExchangeOperator(BasicExchangeOperator):
         self.num_trials = num_trials
 
         # The distance criteria for finding cavities.
-        # If cavity_distance is not provided, we use covalent_ratio.
+        # If cavity_distance is not provided, we use cavity_ratio.
         if cavity_distance is not None:
             # The minimum distance must be provided and the maximum distance is optional.
             if len(cavity_distance) != 2 or cavity_distance[0] <= 0:
@@ -180,7 +185,7 @@ class CavityExchangeOperator(BasicExchangeOperator):
             if cav_dmax is None:
                 check_isolated = False
         else:
-            cutoffs = self.covalent_max * np.array([covalent_radii[c] for c in new_atoms.get_atomic_numbers()])
+            cutoffs = self.cavity_ratio[1] * np.array([covalent_radii[c] for c in new_atoms.get_atomic_numbers()])
 
         nlist = self.nlist_prototype(cutoffs)
         nlist.update(new_atoms)
@@ -190,8 +195,8 @@ class CavityExchangeOperator(BasicExchangeOperator):
             atomic_indices=atomic_indices,
             nlist=nlist,
             bond_distance_dict=self.bond_distance_dict,  # type: ignore
-            covalent_min=self.covalent_min,
-            covalent_max=self.covalent_max,
+            covalent_min=self.cavity_ratio[0],
+            covalent_max=self.cavity_ratio[1],
             cav_dmin=cav_dmin,
             cav_dmax=cav_dmax,
             check_isolated=check_isolated,
@@ -258,7 +263,7 @@ class CavityExchangeOperator(BasicExchangeOperator):
             if cav_dmax is None:
                 check_isolated = False
         else:
-            cutoffs = self.covalent_max * np.array([covalent_radii[c] for c in new_atoms.get_atomic_numbers()])
+            cutoffs = self.cavity_ratio[1] * np.array([covalent_radii[c] for c in new_atoms.get_atomic_numbers()])
 
         nlist = self.nlist_prototype(cutoffs)
         nlist.update(new_atoms)
@@ -268,8 +273,8 @@ class CavityExchangeOperator(BasicExchangeOperator):
             atomic_indices=atomic_indices,
             nlist=nlist,
             bond_distance_dict=self.bond_distance_dict,  # type: ignore
-            covalent_min=self.covalent_min,
-            covalent_max=self.covalent_max,
+            covalent_min=self.cavity_ratio[0],
+            covalent_max=self.cavity_ratio[1],
             cav_dmin=cav_dmin,
             cav_dmax=cav_dmax,
             check_isolated=check_isolated,
@@ -301,6 +306,7 @@ class CavityExchangeOperator(BasicExchangeOperator):
         """"""
         params = super().as_dict()
         params["num_trials"] = self.num_trials
+        params["cavity_ratio"] = self.cavity_ratio
         params["cavity_distance"] = self.cavity_distance
 
         return params

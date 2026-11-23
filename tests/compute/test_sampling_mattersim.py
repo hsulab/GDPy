@@ -26,7 +26,7 @@ def test_single_biased_gcmc_mattersim(tmp_path):
     }
     params["setup"]["operators"] = [{
         "method": "biased_volume_exchange", "particles": ["Cu"],
-        "probability": 1.0, "max_random_attempts": 1, "skip_distance_check": True,
+        "probability": 1.0, "max_random_attempts": 1, "restraints": [],
         "region": {"method": "lattice", "origin": [0., 0., 0.],
                    "cell": [[8., 0., 0.], [0., 8., 0.], [0., 0., 8.]]},
     }]

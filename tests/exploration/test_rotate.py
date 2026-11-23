@@ -21,7 +21,7 @@ def waters():
 
 
 def operator(**kwargs):
-    settings = dict(method="rotate", particles=["H2O"], skip_distance_check=True)
+    settings = dict(method="rotate", particles=["H2O"], restraints=[])
     settings.update(kwargs)
     op = parse_operators([settings])[0][0]
     op._print = op._debug = lambda *args: None
@@ -98,14 +98,13 @@ def test_collision_exhaustion_restores_coordinates_and_calculator():
     atoms.positions[0] = [4, 5, 4]  # Clear initially; +90 degrees puts a water H here.
     original = atoms.positions.copy()
     calc = atoms.calc
-    op = operator(center="O", axis=[0, 0, 1], max_angle=90, skip_distance_check=False,
-                  allow_isolated=True, max_random_attempts=3)
+    op = operator(center="O", axis=[0, 0, 1], max_angle=90, restraints=[dict(name="geometric", allow_isolated=True)], max_random_attempts=3)
     prepare_operators([op], sorted(set(atoms.numbers)))
     initial = op.propose(atoms, AngleRng(0))
     assert initial.valid
     initial.rollback()
     proposal = op.propose(atoms, AngleRng(90))
-    assert not proposal.valid and proposal.closed and proposal.diagnostic == "Rotate_Failed"
+    assert not proposal.valid and proposal.closed and proposal.diagnostic == "Restraint_Failed"
     np.testing.assert_array_equal(atoms.positions, original)
     assert atoms.calc is calc
 

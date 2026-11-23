@@ -23,7 +23,7 @@ def sampling_config(method="monte_carlo"):
             mc["parameters"]["setup"]["evaluation"] = {
                 "optimizer": {"name": "bfgs", "parameters": {"maxstep": .2}},
                 "stop": {"steps": 100, "fmax": .01}}
-            mc["parameters"]["setup"]["operators"][0]["skip_distance_check"] = True
+            mc["parameters"]["setup"]["operators"][0]["restraints"] = []
         executor = {"provider": "native", "method": method, "parameters": {
             "setup": {"ensemble": ensemble, "stages": [{"provider": "ase", "method": "md", "parameters": {
                 "random_seed": 17, "setup": {}, "stop": {"steps": 2}}}, mc]},
@@ -32,7 +32,7 @@ def sampling_config(method="monte_carlo"):
         executor["method"] = method
         executor["parameters"]["setup"]["evaluation"] = {
             "stop": {"steps": 100, "fmax": .01}}
-        executor["parameters"]["setup"]["operators"][0]["skip_distance_check"] = True
+        executor["parameters"]["setup"]["operators"][0]["restraints"] = []
     executor["parameters"]["random_seed"] = 7
     return {"potential": {"provider": "emt"}, "executor": executor}
 
@@ -116,7 +116,7 @@ def test_ensemble_resolution_and_missing_chemical_potentials():
     original = copy.deepcopy(config)
     op = resolve_runtime(config).executor.operators[0]
     assert op.temperature == 600 and op.chempots == [0.1, 0.4]
-    assert op.skip_distance_check
+    assert op.restraints == []
     assert config == original
     del params["setup"]["ensemble"]["chemical_potentials"]["Ni"]
     with pytest.raises(ValueError, match="Missing chemical potentials"):

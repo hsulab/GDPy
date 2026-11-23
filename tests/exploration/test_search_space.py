@@ -132,7 +132,7 @@ def test_bh_rattle_respects_group_and_rollback(group, changed):
     parent = atoms()
     before = parent.copy()
     op = RattleOperator(particles=['Cu'], rattle_strength=.1, rattle_prop=1,
-                        group=group, skip_distance_check=True, allow_isolated=True)
+                        group=group, restraints=[])
     op.search_space = policy
     proposal = op.propose(parent, np.random.default_rng(2))
     assert proposal.valid
@@ -194,8 +194,7 @@ def test_bh_exchange_assigns_new_atoms_active_and_rolls_back_roles():
     parent = atoms()
     policy.resolve(parent)
     original = {key: value.copy() for key, value in parent.arrays.items()}
-    op = ExchangeOperator(particles=['Cu'], chempots=[0.], skip_distance_check=True,
-                          allow_isolated=True)
+    op = ExchangeOperator(particles=['Cu'], chempots=[0.], restraints=[])
     op.search_space = policy
     op.bond_distance_dict = {(29, 29): 2.0}
     op.custom_pair_distance_dict = None
@@ -287,7 +286,7 @@ def test_bh_explicit_broad_group_preserves_unfrozen_environment():
     frame = atoms()
     before = frame.positions.copy()
     op = RattleOperator(particles=['Cu'], rattle_prop=1., group='index 0 1 2',
-                        skip_distance_check=True)
+                        restraints=[])
     op.search_space = policy
     proposal = op.propose(frame, np.random.default_rng(9))
     assert proposal.valid

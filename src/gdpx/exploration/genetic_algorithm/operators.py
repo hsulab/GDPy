@@ -59,6 +59,13 @@ def instantiate_a_genetic_operator(
     assert category in GENETIC_OPERATORS, f"Genetic operator category {category} is not found."
 
     op_params = copy.deepcopy(op_params)
+    from gdpx.sampling.restraints import reject_legacy_geometry, normalise_connectivity, bind_genetic_restraints
+    if category != 'comparator':
+        reject_legacy_geometry(op_params)
+        restraints = op_params.pop('restraints', [])
+        connectivity = normalise_connectivity(op_params.pop('connectivity', None), specific_params.get('connectivity'))
+        if 'graph_neigh_ratio' in op_params:
+            raise ValueError('Use connectivity.bond_scale instead of graph_neigh_ratio.')
     if "rng" in op_params:
         raise ValueError("Operator RNGs are managed by the GA engine; remove the 'rng' option.")
     if "n_top" in op_params:
@@ -112,4 +119,6 @@ def instantiate_a_genetic_operator(
         from ..population.operators import bind_genetic_group
         bind_genetic_group(op, search_space, group)
 
+    if category != 'comparator':
+        bind_genetic_restraints(op, restraints, connectivity, search_space, group)
     return op

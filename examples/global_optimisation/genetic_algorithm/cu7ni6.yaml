@@ -31,7 +31,9 @@ strategy:
       method: swap
       particles: [Cu, Ni]
       swap_ratio: 0.2
-      covalent_ratio: [0.7, 2.0]
+      restraints:
+        - name: geometric
+          covalent_ratio: [0.7, 2.0]
   reproduction:
     size: 0
   mutation:

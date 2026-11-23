@@ -29,7 +29,7 @@ def structure():
 
 
 def operator(method="move", **kwargs):
-    params = dict(method=method, particles=["H"], region=REGION, skip_distance_check=True)
+    params = dict(method=method, particles=["H"], region=REGION, restraints=[])
     params.update(kwargs)
     op = parse_operators([params])[0][0]
     op._print = op._debug = lambda *args: None
@@ -283,7 +283,7 @@ def test_pending_worker_resumes_without_redrawing(tmp_path, monkeypatch):
 
 def test_reaction_undo_and_configuration_roundtrip():
     params = dict(method="react", reaction=dict(particles=["H", "H2"], chempot_0=[0, 0], coefficients=[-2, 1]),
-                  region=REGION, temperature=300, use_bias=False, skip_distance_check=True)
+                  region=REGION, temperature=300, use_bias=False, restraints=[])
     op = parse_operators([params])[0][0]
     assert params["method"] == "react"
     assert parse_operators([op.as_dict()])[0][0].as_dict() == op.as_dict()
@@ -475,7 +475,7 @@ def test_promoted_bh_runs_a_population_generation_with_emt(tmp_path):
                 'method': 'basin_hopping',
                 'convergence': {'generation': 1},
                 'use_archive': False,
-                'operators': [{'method': 'move', 'particles': ['Cu'], 'max_disp': 0.05, 'skip_distance_check': True}],
+                'operators': [{'method': 'move', 'particles': ['Cu'], 'max_disp': 0.05, 'restraints': []}],
                 'steps_per_chain': 2,
             },
         },
@@ -579,7 +579,7 @@ def test_rattle_checks_clashes_between_moved_particles():
     atoms.positions[2] = atoms.positions[0] + [0.01, 0., 0.]
     original = atoms.positions.copy()
     op = operator('rattle', rattle_strength=0.001, rattle_prop=1.,
-                  skip_distance_check=False, allow_isolated=True, max_random_attempts=3)
+                  restraints=[dict(name="geometric", allow_isolated=True)], max_random_attempts=3)
     proposal = op.propose(atoms, np.random.default_rng(8))
     assert not proposal.valid and proposal.closed
     np.testing.assert_array_equal(atoms.positions, original)
@@ -661,6 +661,6 @@ def test_old_exploration_layout_rejected_before_checkpoint_changes(tmp_path, cls
         (engine.directory / "_meta" / "_scheduler.json").write_text("{}")
         (engine.directory / "_meta" / "manifest.json").write_text("{}")
     before = {p: p.read_bytes() for p in engine.directory.rglob('*') if p.is_file()}
-    with pytest.raises(ValueError, match="Legacy append-based exploration"):
+    with pytest.raises(ValueError, match="Invalid inputs catalog" if mixed_metadata else "Legacy append-based exploration"):
         engine._load_checkpoint()
     assert {p: p.read_bytes() for p in engine.directory.rglob('*') if p.is_file()} == before
