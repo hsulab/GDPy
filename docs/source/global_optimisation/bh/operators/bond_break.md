@@ -2,35 +2,40 @@
 
 # `bond_break`
 
-Split an active parent particle into two fragments. The first product stays in
-place during the proposal; the second is translated rigidly away:
+Split an existing parent particle and translate the detached fragment rigidly.
+The remaining fragment stays in place during the proposal:
 
 ```yaml
 - method: bond_break
   scope: active  # Default; use "active or buffer" to include buffer.
   particles: [H2O]
-  products: [HO, H]
-  bond: [O, H]  # Optional filter on the broken bond.
-  acceptor:
+  detach:
+    fragment: H
+    bond: [O, H]  # Optional edge filter.
+  attach:
     method: shell
     radius_scale: [1.5, 2.0]
   temperature: 1000
 ```
 
-`particles` lists parent formulas. `products` gives exactly two formulas whose
-combined composition must match each parent. The operator searches for bridge
-bonds whose removal produces those fragments, sampling among valid orientations.
-For example, `[HO, HO]` can split `H2O2` and move a whole hydroxyl fragment.
-Ring bonds that do not separate the parent into two components are skipped.
+`particles` selects existing parent particles by formula. `detach.fragment`
+identifies the component to move. For each parent, the operator removes a
+candidate edge from its connectivity graph and requires two connected components.
+It moves the component matching `detach.fragment`; the remainder is inferred.
+Formula matching treats `OH` and `HO` equivalently. If both components match,
+either orientation can be selected. Ring edges that do not split the parent
+are skipped. For example, `particles: [H2O2]` with `detach.fragment: OH` moves
+a whole hydroxyl fragment.
 
 The whole parent must be within the operator scope and region. Fixed atoms may
 belong to the stationary product, but no fixed atom may belong to the moving
 product. Runtime constraints determine subsequent relaxation; the stationary
 product is not automatically frozen.
 
-## acceptor
+## attach
 
-Omitting `acceptor` uses the shell shown above. Its center is the stationary
+Omitting `attach` places the fragment in the surrounding void using the shell
+shown above. Its center is the stationary
 endpoint of the broken bond; the moving endpoint is sampled uniformly in shell
 volume. Radii multiply the sum of the endpoint elements' ASE covalent radii.
 All atoms in the moving product receive the same translation.
@@ -38,13 +43,13 @@ All atoms in the moving product receive the same translation.
 To place the moving endpoint near selected sites:
 
 ```yaml
-  acceptor:
+  attach:
     method: sites
     group: "symbol O and index 45 123"
     radius_scale: [1.0, 1.2]
 ```
 
-Sites are selected from `operator scope ∩ acceptor.group`, excluding the parent.
+Sites are selected from `operator scope ∩ attach.group`, excluding the parent.
 Omitting `group` permits all sites in scope; an empty intersection skips the
 proposal. Sites may be fixed because they do not move. For sites, radii use the
 site and moving endpoint elements; `[1.0, 1.2]` is the default. Placement near a
@@ -56,15 +61,16 @@ of the target distance. Collision filtering uses the lower `covalent_ratio`.
 
 ## bond selection
 
-`bond` optionally filters endpoint elements, accepting `[O, H]` or `O-H`.
+`detach.bond` optionally filters endpoint elements, accepting `[O, H]` or `O-H`.
 `cutoffs` selects original bond lengths (default `[0.0, 3.5]` Å).
 `covalent_ratio` defaults to `[0.8, 1.2]`; its upper ratio defines connectivity
 for finding the split. Require finite bounds with `0 <= min < max` for cutoffs
 and `0 < lower < 1 < upper` for covalent ratios. Shell radius bounds must be
 finite and satisfy `0 < inner <= outer`.
 
-`products` is required; single-atom detachment is expressed using parent and
-product formulas, for example `particles: [H2O]` and `products: [HO, H]`.
+`detach.fragment` is required. Omitting `detach.bond` considers all bridge
+edges producing that fragment. The former `products`, top-level `bond`, and
+`acceptor` arguments are rejected.
 
 (bond-operator-history)=
 
