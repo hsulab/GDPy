@@ -91,7 +91,7 @@ Changing connectivity or effective operator grouping requires a new run.
 | --- | --- | --- |
 | {doc}`rattle` | Displace a randomly selected subset of particles together | `particles`, `rattle_strength` (0.8 Å), `rattle_prop` (0.4) |
 | {doc}`bond_break` | Split a particle and move the second product | `particles`, `products`, optional `bond`, `acceptor` |
-| {doc}`bond_form` | Attach one isolated atom to a stationary acceptor | `particles`, `bond`, optional `acceptor_group`, `cutoffs`, `covalent_ratio` |
+| {doc}`bond_form` | Move one atomic particle to a stationary acceptor | `particles`, `acceptor`, `cutoffs`, `covalent_ratio` |
 | {doc}`bounce` | Bias an atomic displacement along an axis | `particles`, required `direction` (`+x`, `-x`, `+y`, `-y`, `+z`, `-z`), `bias_ratio`, `max_disp`, `repulsion_strength` |
 | {doc}`adsorbate_exchange` | Exchange adsorbates at configured sites | Exchange settings, required `anchors`; requires `use_ads: true` |
 | {doc}`react` | Propose a reaction between configured species | `reaction` with `particles` and signed `coefficients`; `region`, optional `pressure` and `use_bias` |
