@@ -2,48 +2,70 @@
 
 # `bond_break`
 
-Break one bond by moving a single selected atom:
+Split an active parent particle into two fragments. The first product stays in
+place during the proposal; the second is translated rigidly away:
 
 ```yaml
 - method: bond_break
-  particles: [H]
-  bond: [O, H]
-  cutoffs: [0.8, 1.2]
-  covalent_ratio: [0.8, 1.2]
+  scope: active  # Default; use "active or buffer" to include buffer.
+  particles: [H2O]
+  products: [HO, H]
+  bond: [O, H]  # Optional filter on the broken bond.
+  acceptor:
+    method: shell
+    radius_scale: [1.5, 2.0]
+  temperature: 1000
 ```
 
-`particles` lists eligible element symbols. Each proposal moves exactly one
-atom; molecular formulas such as `H2O`, `HO` or `H2` are not accepted.
-For HO–H, selecting `[H]` moves one H and leaves HO stationary. No additional
-moving-fragment argument is needed.
+`particles` lists parent formulas. `products` gives exactly two formulas whose
+combined composition must match each parent. The operator searches for bridge
+bonds whose removal produces those fragments, sampling among valid orientations.
+For example, `[HO, HO]` can split `H2O2` and move a whole hydroxyl fragment.
+Ring bonds that do not separate the parent into two components are skipped.
 
-The selected atom must have exactly one connected neighbor: the atom at the
-other end of the bond. Breaking must leave the moving atom isolated. An atom
-with additional bonds is skipped, so the operator never carries a fragment
-or stretches its remaining bonds. Fixed atoms and substrate atoms cannot move.
-If both endpoints are eligible terminal atoms, either orientation is equally
-likely; only one atom moves.
+The whole parent must be within the operator scope and region. Fixed atoms may
+belong to the stationary product, but no fixed atom may belong to the moving
+product. Runtime constraints determine subsequent relaxation; the stationary
+product is not automatically frozen.
 
-This operator only separates the selected atom. Use {doc}`bond_form` for a
-later attachment. Relaxation and acceptance occur between the two hops.
+## acceptor
 
-## distance rules
+Omitting `acceptor` uses the shell shown above. Its center is the stationary
+endpoint of the broken bond; the moving endpoint is sampled uniformly in shell
+volume. Radii multiply the sum of the endpoint elements' ASE covalent radii.
+All atoms in the moving product receive the same translation.
 
-`bond` accepts an unordered element pair, such as `[O, H]` or `O-H`.
-`cutoffs` is an inclusive candidate-distance window (default `[0.0, 3.5]` Å).
-`covalent_ratio` defaults to `[0.8, 1.2]`. Bounds must be finite, with
-`0 <= min_cutoff < max_cutoff` and `0 < lower_ratio < 1 < upper_ratio`.
+To place the moving endpoint near selected sites:
 
-For covalent-radius sum `R`, breaking requires
-`lower_ratio * R <= d <= upper_ratio * R`, within the search window.
-The selected atom moves to `1.25 * upper_ratio * R` with an angular perturbation
-of up to 10 degrees. The default O–H target is 1.455 Å; target distances need
-not lie inside `cutoffs`. Periodic distances use the minimum image, and aliased
-target distances are rejected.
+```yaml
+  acceptor:
+    method: sites
+    group: "symbol O and index 45 123"
+    radius_scale: [1.0, 1.2]
+```
 
-Collision checks use the lower ratio for minimum separations to other atoms.
-Detached atoms are allowed by default; `allow_isolated: false` enables the usual
-neighbor requirement. Constraints must expose `get_indices()`.
+Sites are selected from `operator scope ∩ acceptor.group`, excluding the parent.
+Omitting `group` permits all sites in scope; an empty intersection skips the
+proposal. Sites may be fixed because they do not move. For sites, radii use the
+site and moving endpoint elements; `[1.0, 1.2]` is the default. Placement near a
+site does not guarantee formation of a bond.
+
+Both methods reject reconnection to the stationary product and periodic aliases
+of the target distance. Collision filtering uses the lower `covalent_ratio`.
+`skip_distance_check` disables collision filtering, but not the split check.
+
+## bond selection
+
+`bond` optionally filters endpoint elements, accepting `[O, H]` or `O-H`.
+`cutoffs` selects original bond lengths (default `[0.0, 3.5]` Å).
+`covalent_ratio` defaults to `[0.8, 1.2]`; its upper ratio defines connectivity
+for finding the split. Require finite bounds with `0 <= min < max` for cutoffs
+and `0 < lower < 1 < upper` for covalent ratios. Shell radius bounds must be
+finite and satisfy `0 < inner <= outer`.
+
+Inputs without `products` retain the legacy behavior: `particles` lists the
+elements of a single terminal atom to detach, and its target distance is
+`1.25 * upper_ratio * covalent_radius_sum`. `acceptor` requires `products`.
 
 (bond-operator-history)=
 
@@ -67,7 +89,7 @@ require atom-order-preserving operators: `bond_break`, `bond_form`, `rotate`,
 version requires a new search directory. The former `method: bond_change` and
 `moving_particles` argument are no longer supported.
 
-## standalone geometry
+## legacy standalone geometry
 
 `gdpx.structures.geometry.bond_change.break_bond(atoms, rng, particles=["H"],
 bond="O-H")` edits coordinates and tags in place and returns an event plus a

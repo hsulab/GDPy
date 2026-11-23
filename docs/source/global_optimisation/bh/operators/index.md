@@ -15,6 +15,14 @@ Their implementation and parameter names are shared. The methods below are
 documented here for structure search; availability in the shared parser does
 not establish suitability for equilibrium MC.
 
+## operator scope
+
+Operators default to `scope: active`. Use `scope: buffer` or
+`scope: "active or buffer"` where supported. `environ` cannot be modified directly;
+runtime constraints further restrict motion. The former `group` argument remains
+an alias; conflicting `scope` and `group` values are rejected. Acceptor-site
+filters are intersected with the operator scope.
+
 ## search units
 
 Operators inherit `system.search_units.kind` and can override it with
@@ -82,7 +90,7 @@ Changing connectivity or effective operator grouping requires a new run.
 | Method | Proposal | Main settings |
 | --- | --- | --- |
 | {doc}`rattle` | Displace a randomly selected subset of particles together | `particles`, `rattle_strength` (0.8 Å), `rattle_prop` (0.4) |
-| {doc}`bond_break` | Break a terminal bond by moving one atom | `particles`, `bond`, `cutoffs`, `covalent_ratio` |
+| {doc}`bond_break` | Split a particle and move the second product | `particles`, `products`, optional `bond`, `acceptor` |
 | {doc}`bond_form` | Attach one isolated atom to a stationary acceptor | `particles`, `bond`, optional `acceptor_group`, `cutoffs`, `covalent_ratio` |
 | {doc}`bounce` | Bias an atomic displacement along an axis | `particles`, required `direction` (`+x`, `-x`, `+y`, `-y`, `+z`, `-z`), `bias_ratio`, `max_disp`, `repulsion_strength` |
 | {doc}`adsorbate_exchange` | Exchange adsorbates at configured sites | Exchange settings, required `anchors`; requires `use_ads: true` |
