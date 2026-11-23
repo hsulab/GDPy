@@ -79,9 +79,9 @@ tags. Connectivity does not infer charge states.
 For molecule-wise reactive water moves, include products in `particles`, for
 example `[H2O, HO, H, H3O]` (`HO` is ASE's formula for hydroxyl).
 
-With rebuilding disabled, bond-break/form operators retain their existing
-reconciliation policy. When enabled, system bond settings control post-relaxation
-identity assignment; bond operators retain their own proposal geometry settings.
+With rebuilding disabled, no post-relaxation tag reconciliation occurs.
+System bond settings control rebuilding when enabled. Operators inherit those
+bond settings for local graphs but can override them without changing tags.
 Changing connectivity or effective operator grouping requires a new run.
 
 
@@ -91,7 +91,7 @@ Changing connectivity or effective operator grouping requires a new run.
 | --- | --- | --- |
 | {doc}`rattle` | Displace a randomly selected subset of particles together | `particles`, `rattle_strength` (0.8 Å), `rattle_prop` (0.4) |
 | {doc}`bond_break` | Split a particle and move the detached fragment | `particles`, `detach`, `attach` |
-| {doc}`bond_form` | Move one atomic particle to a stationary site | `particles`, `attach`, `cutoffs`, `covalent_ratio` |
+| {doc}`bond_form` | Move one atomic particle to a stationary site | `particles`, `attach`, `cutoffs`, `connectivity` |
 | {doc}`bounce` | Bias an atomic displacement along an axis | `particles`, required `direction` (`+x`, `-x`, `+y`, `-y`, `+z`, `-z`), `bias_ratio`, `max_disp`, `repulsion_strength` |
 | {doc}`adsorbate_exchange` | Exchange adsorbates at configured sites | Exchange settings, required `anchors`; requires `use_ads: true` |
 
@@ -112,11 +112,10 @@ adsorbate_exchange
 ## proposal settings and acceptance
 
 `probability` is a relative operator-selection weight, not an acceptance
-probability. Geometry filtering and repeated attempts can help produce useful
-search candidates: `covalent_ratio` controls distance checks,
-`skip_distance_check` defaults to `false`, and `max_random_attempts` limits
-retries. See {ref}`sampling-operator-shared-settings` for shared parameter
-definitions and particle tags.
+probability. `restraints` defaults to an empty list. Add a named `geometric`
+restraint to reject collisions or isolated particles. `connectivity` defines
+chemical edges independently and inherits the system bond settings.
+See {ref}`sampling-operator-shared-settings` for the schema.
 
 For example, collective displacements before relaxation use:
 

@@ -11,8 +11,8 @@ The bottom four Cu atoms are fixed; the remaining atoms and CO are mobile.
 ```{literalinclude} ../../../../examples/global_optimisation/simulated_annealing/co_cu111.yaml
 :language: yaml
 :caption: system
-:start-at: system:
-:end-before: strategy:
+:start-at: "system:"
+:end-before: "strategy:"
 ```
 
 ## runtime

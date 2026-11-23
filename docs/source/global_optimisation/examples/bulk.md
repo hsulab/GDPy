@@ -10,8 +10,8 @@ positions and cell shape at a fixed volume of 48 Å³.
 ```{literalinclude} ../../../../examples/global_optimisation/genetic_algorithm/cu4_bulk.yaml
 :language: yaml
 :caption: system
-:start-at: system:
-:end-before: strategy:
+:start-at: "system:"
+:end-before: "strategy:"
 ```
 
 ## runtime

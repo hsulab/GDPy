@@ -34,10 +34,9 @@ random direction. In the current implementation, its center moves by exactly
 `max_disp`; this is not a uniform draw between zero and that distance. Molecular
 particles are also randomly rotated. Atoms sharing a tag move as one particle.
 
-The proposal retries placement until distance checks pass or
-`max_random_attempts` is exhausted. Intramolecular pairs are excluded from
-these checks. No eligible particle or exhausted attempts produces an invalid
-proposal. `skip_distance_check: true` bypasses the geometric check.
+A configured geometric restraint checks the constructed proposal against
+surrounding particles. Failure restores the edits. With empty restraints,
+no distance or isolation filter is applied.
 
 Composition is unchanged. After runtime evaluation, acceptance uses the energy
 change and `temperature`. Increase `max_disp` to explore farther from the current

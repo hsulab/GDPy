@@ -13,8 +13,8 @@ individual tags, and C and O share the CO fragment tag.
 ```{literalinclude} ../../../../examples/global_optimisation/genetic_algorithm/cu4_co_alumina111.yaml
 :language: yaml
 :caption: system
-:start-at: system:
-:end-before: strategy:
+:start-at: "system:"
+:end-before: "strategy:"
 ```
 
 ## runtime

@@ -13,8 +13,8 @@ tag 0; each water initially shares a positive fragment tag.
 ```{literalinclude} ../../../../../examples/global_optimisation/basin_hopping/tio2_water2.yaml
 :language: yaml
 :caption: system
-:start-at: system:
-:end-before: strategy:
+:start-at: "system:"
+:end-before: "strategy:"
 ```
 
 ## runtime

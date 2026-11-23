@@ -31,7 +31,7 @@ basin hopping adds them to the operator:
 | `chempots` | Chemical potential for BH; preset MC/HMC uses the ensemble mapping | Required outside preset MC/HMC |
 | `use_ads` | Build the particle with the adsorbate representation | `false` |
 | `num_trials` | Number of trial points; supply a positive integer | Required |
-| `cavity_distance` | Absolute `[minimum, maximum]` distances in Å; `null` maximum disables the isolation check | Uses `covalent_ratio` |
+| `cavity_distance` | Absolute `[minimum, maximum]` distances in Å; `null` maximum disables the isolation check | Uses `cavity_ratio` (`[0.8, 2.0]`) |
 
 See {ref}`sampling-operator-shared-settings` for temperature, relative selection
 weights, regions, particle tags, and distance checks.

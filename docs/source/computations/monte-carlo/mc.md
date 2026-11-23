@@ -111,11 +111,10 @@ normalised automatically. Preset ensembles define temperature and chemical
 potentials once under `parameters.setup.ensemble`. Use consistent regions when combining moves and exchange; see
 {ref}`region-definitions` for region definitions.
 
-Standard MC automatically disables proposal distance checks for all three
-supported ensembles. It rejects `skip_distance_check: false`
-because geometry filtering changes the proposal distribution and breaks
-detailed balance. The energy evaluation decides whether each trial is
-accepted.
+Standard MC requires omitted or empty `restraints`. Nonempty lists are rejected;
+use biased MC for explicitly restrained proposals. The old
+`skip_distance_check` argument is removed. Empty restraints do not establish
+detailed balance for arbitrary biased operators.
 
 `max_random_attempts: 1` avoids retrying until a valid move is found.
 Failed proposals count as steps and retain the current state.

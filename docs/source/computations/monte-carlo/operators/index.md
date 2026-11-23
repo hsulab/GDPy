@@ -76,10 +76,32 @@ cavity_exchange
 | --- | --- | --- |
 | `temperature` | Acceptance temperature for BH; preset MC/HMC uses `parameters.setup.ensemble.temperature` | 300.0 |
 | `region` | Region used to select particles and, for exchange, place insertions | Automatic region |
-| `covalent_ratio` | Lower/upper distance-check factors relative to covalent radii | `[0.8, 2.0]` |
-| `allow_isolated` | Permit isolated particles in proposal distance checks | `false` |
-| `skip_distance_check` | Skip proposal distance checks where supported; forced `true` by preset MC ensembles | `false` (biased MC/BH) |
 | `max_random_attempts` | Maximum proposal attempts where supported | 1000 |
+
+Proposal restraints are opt-in. Omitted `restraints` or `restraints: []` means
+no geometry rejection. Standard `monte_carlo` and `hybrid_monte_carlo` require
+an empty list; biased MC and global optimisation may specify:
+
+```yaml
+restraints:
+  - name: geometric
+    covalent_ratio: [0.8, 2.0]
+    allow_isolated: false
+```
+
+The lower ratio prevents collisions. Unless `allow_isolated: true`, a moved
+particle must have an external contact within the upper ratio. Internal bonds
+do not count as external contacts. Checks include surrounding buffer and environ
+atoms, even though those atoms are not moved. A failed restraint rejects the
+constructed proposal and restores its edits; it is not retried until it passes.
+The old top-level geometry keys, including `skip_distance_check`, are rejected.
+
+`connectivity` defines chemical edges independently of restraints. Operators
+inherit `bond_scale` and `bond_overrides` from `system.search_units.connectivity`,
+then apply their own overrides. Without system settings the defaults are
+`bond_scale: 1.2` and no overrides. Operator connectivity does not trigger global tag rebuilding; only system
+`rebuild` enables that. A split move can still assign its detached fragment a new tag. Placement distances (`attach`), cavity
+selection, repulsion, and surrogate-model cutoffs remain proposal parameters.
 
 `particles` contains chemical symbols or supported molecular formulas. Atoms
 sharing a tag form one particle; use distinct tags for independent atomic moves.

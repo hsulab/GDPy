@@ -56,3 +56,16 @@ operators/comparators/index
 operators/crossovers/index
 operators/mutations/index
 ```
+
+## proposal restraints and connectivity
+
+All GA operators accept `restraints: []` (the default). Add
+`{name: geometric, covalent_ratio: [0.8, 2.0], allow_isolated: false}` to the
+list to check offspring geometry. Builder distance settings do not enable
+operator restraints. Checks include retained environment atoms.
+
+Cluster mutations use `connectivity.bond_scale` and `bond_overrides` for their
+local graphs, inheriting system search-unit bond settings. `graph_neigh_ratio`
+is replaced by connectivity. Bounce uses `repulsion_ratio` for constructing its
+displacements; soft mutation retains its surrogate-model `rcut`. These proposal
+parameters are independent of optional restraints.

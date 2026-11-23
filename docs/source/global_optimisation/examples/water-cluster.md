@@ -11,8 +11,8 @@ geometry; subsequent relaxation can change its bonds.
 ```{literalinclude} ../../../../examples/global_optimisation/genetic_algorithm/water4.yaml
 :language: yaml
 :caption: system
-:start-at: system:
-:end-before: strategy:
+:start-at: "system:"
+:end-before: "strategy:"
 ```
 
 ## runtime

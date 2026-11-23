@@ -78,13 +78,10 @@ rules; they do not restore equilibrium sampling after minimisation. The same
 operator/ensemble restrictions apply as in {doc}`ensembles`: species changes
 require SUVT or UVT, and particle exchange requires UVT.
 
-Biased MC uses the operators' existing filter defaults: distance checking is
-enabled unless `skip_distance_check: true` is supplied. `covalent_ratio` controls
-the distance limits where supported. `max_random_attempts` limits attempts to
-construct a valid proposal; the example sets it to one. Once those attempts
-are exhausted, the invalid proposal consumes an MC step without minimisation
-and retains the previous state. See {doc}`operators/index` for operator-specific
-filter behavior. Basin-hopping filters remain available independently.
+Biased MC has no proposal restraints by default. Configure a named
+`geometric` entry under an operator's `restraints` to enable distance and
+isolation checks. A failed restraint consumes a step without minimisation and
+retains the previous state. See {doc}`operators/index` for the shared schema.
 
 ## output and restart
 

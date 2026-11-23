@@ -11,7 +11,10 @@ Move one selected atomic particle toward a stationary site:
     group: "symbol O"
     radius_scale: [1.0, 1.0]
   cutoffs: [0.0, 3.5]
-  covalent_ratio: [0.8, 1.2]
+  restraints:
+    - name: geometric
+      covalent_ratio: [0.8, 2.0]
+      allow_isolated: true
 ```
 
 `particles` selects existing search particles within the operator's scope and
@@ -40,20 +43,19 @@ site determine the endpoint elements.
 ## distance rules
 
 `cutoffs` bounds the initial particle–site distance in Å (default `[0.0, 3.5]`).
-The pair must initially be farther apart than the upper `covalent_ratio` times
-the sum of its ASE covalent radii. Other bonds do not exclude the particle.
+The pair must initially be farther apart than its `connectivity` bond cutoff. Other bonds do not exclude the particle.
 
 `attach.radius_scale` multiplies that radius sum to set the target distance.
 Its default `[1.0, 1.0]` gives a fixed distance: 0.97 Å for O–H. A range samples
 uniformly in shell volume, with an isotropic direction. Bounds must satisfy
-`0 < inner <= outer < upper covalent_ratio` so the target forms a bond.
+`0 < inner <= outer`. A trial must also lie within the pair-specific
+connectivity cutoff to form the target bond.
 Periodic distances use the minimum image; aliased target distances are rejected.
 
-Collision checks use the lower `covalent_ratio` against every other atom.
-`skip_distance_check` disables collision filtering. Fixed particles cannot move;
+Optional geometric `restraints` check collisions and isolation. Fixed particles cannot move;
 fixed sites are allowed. Invalid and rejected proposals restore coordinates
-and metadata. Tags stay unchanged during the proposal and are reconciled after
-relaxation by the search engine.
+and metadata. Tags stay unchanged during the proposal. The search engine reconciles them
+after relaxation only when system connectivity rebuilding is enabled.
 
 See {ref}`bond-operator-history` for acceptance, history and restart requirements,
 and {ref}`bh-tio2-water-bond-change` for a water recombination example.

@@ -27,6 +27,7 @@ operator for basin-hopping acceptance:
 | `direction` | One of `+x`, `-x`, `+y`, `-y`, `+z`, `-z` | Required |
 | `bias_ratio` | Directional bias, in `(0, 1]` | 0.8 |
 | `max_disp` | Displacement scale in Å | 2.0 |
+| `repulsion_ratio` | Lower repulsion threshold and neighbor-search radius, relative to covalent radii; independent of restraints | `[0.8, 2.0]` |
 | `repulsion_strength` | Scale applied to neighboring overlap corrections | 1.0 |
 
 See {ref}`sampling-operator-shared-settings` for temperature, relative selection

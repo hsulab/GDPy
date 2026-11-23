@@ -56,17 +56,17 @@ site and moving endpoint elements; `[1.0, 1.2]` is the default. Placement near a
 site does not guarantee formation of a bond.
 
 Both methods reject reconnection to the stationary product and periodic aliases
-of the target distance. Collision filtering uses the lower `covalent_ratio`.
-`skip_distance_check` disables collision filtering, but not the split check.
+of the target distance. Optional `restraints` control collision and isolation filtering; they do not
+control the split check.
 
 ## bond selection
 
 `detach.bond` optionally filters endpoint elements, accepting `[O, H]` or `O-H`.
 `cutoffs` selects original bond lengths (default `[0.0, 3.5]` Å).
-`covalent_ratio` defaults to `[0.8, 1.2]`; its upper ratio defines connectivity
-for finding the split. Require finite bounds with `0 <= min < max` for cutoffs
-and `0 < lower < 1 < upper` for covalent ratios. Shell radius bounds must be
-finite and satisfy `0 < inner <= outer`.
+`connectivity` defines the graph and split thresholds independently of geometry
+restraints. It inherits the system bond settings unless overridden locally.
+`cutoffs` must be finite with `0 <= min < max`; shell bounds require
+`0 < inner <= outer`.
 
 `detach.fragment` is required. Omitting `detach.bond` considers all bridge
 edges producing that fragment. The former `products`, top-level `bond`, and
@@ -81,15 +81,15 @@ their biased proposals do not implement equilibrium reaction corrections.
 Place them under `strategy.operators`, with independent `probability` weights
 and `temperature` for acceptance.
 
-Tags are reconciled after relaxation, including trials from other operators;
+Tags are reconciled after relaxation only when system connectivity rebuilding
+is enabled, including trials from other operators;
 see the {doc}`operator guide <index>` for active scope and connectivity settings.
 Invalid or rejected proposals restore their edits. Accepted and rejected
 evaluated trials are both stored: `data.bond_change` records the operation,
 oriented `[stationary, moving]` pair, moved indices, distances and tag edits;
 `data.fragment_changes` records final connectivity.
 
-All bond operators in a search must use the same upper covalent ratio. Mixtures
-require atom-order-preserving operators: `bond_break`, `bond_form`, `rotate`,
+When rebuilding tags, mixtures require atom-order-preserving operators: `bond_break`, `bond_form`, `rotate`,
 `move`, `rattle` or `bounce`. Changing operator kind, arguments or geometry
 version requires a new search directory. The former `method: bond_change` and
 `moving_particles` argument are no longer supported.

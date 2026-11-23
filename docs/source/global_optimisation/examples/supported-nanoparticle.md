@@ -12,8 +12,8 @@ has a distinct positive tag.
 ```{literalinclude} ../../../../examples/global_optimisation/genetic_algorithm/cu4_alumina111.yaml
 :language: yaml
 :caption: system
-:start-at: system:
-:end-before: strategy:
+:start-at: "system:"
+:end-before: "strategy:"
 ```
 
 This block shows the first method's system settings. The linked inputs below

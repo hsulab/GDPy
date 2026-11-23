@@ -14,8 +14,8 @@ or relaxation.
 ```{literalinclude} ../../../../../examples/global_optimisation/basin_hopping/cu4o4.yaml
 :language: yaml
 :caption: system
-:start-at: system:
-:end-before: strategy:
+:start-at: "system:"
+:end-before: "strategy:"
 ```
 
 ## runtime

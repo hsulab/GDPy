@@ -42,11 +42,9 @@ In `cop_z` mode, each group is translated so that its lowest-z atom lies at the
 other group's original center of positions. This gives a z-oriented placement
 rule for molecular particles rather than a direct exchange of atom coordinates.
 
-Pairs are retried up to `max_random_attempts` while checking distances.
-`check_used_pairs` tracks attempted pairs only within the current proposal.
-The swap distance check requires non-isolated placement even if the shared
-`allow_isolated` option is enabled. Missing species or exhausted attempts gives
-an invalid proposal.
+The operator constructs a particle exchange, then applies any configured
+restraints. `allow_isolated` belongs to the geometric restraint and is honored
+consistently. Missing species makes the proposal invalid.
 
 Acceptance uses energy and temperature; no chemical potentials are needed
 because the composition is unchanged. To change elemental counts, use

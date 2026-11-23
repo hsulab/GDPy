@@ -14,8 +14,8 @@ the overlayer at Cu₄O₄.
 ```{literalinclude} ../../../../examples/global_optimisation/genetic_algorithm/cu4o4_cu111.yaml
 :language: yaml
 :caption: examples/global_optimisation/genetic_algorithm/cu4o4_cu111.yaml
-:start-at: system:
-:end-before: strategy:
+:start-at: "system:"
+:end-before: "strategy:"
 ```
 
 ## runtime

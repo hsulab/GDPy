@@ -55,8 +55,8 @@ interpreting a variable-composition search.
 ## insertion modes
 
 Without `anchors`, a new particle is placed randomly inside `region` and
-accepted only when its distances satisfy `covalent_ratio`. The default ratio is
-`[0.8, 2.0]`. `max_attempts`, which defaults to `1000`, limits the number of
+checked by any explicitly configured `restraints`. No restraints are applied
+by default. `max_attempts`, which defaults to `1000`, limits the number of
 placement trials.
 
 Set `anchors` to place species at graph-derived adsorption sites instead. A

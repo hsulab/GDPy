@@ -39,13 +39,9 @@ reconstructed using minimum-image vectors before rotation, retaining each
 atom's original lattice image. This assumes the molecule fits within the
 minimum-image cell; extended polymers need a connectivity-based unwrap.
 
-Intramolecular distances are preserved. With distance checking enabled,
-intermolecular and substrate clashes are checked, and rotations are retried
-from the original coordinates up to `max_random_attempts`. Exhausted attempts
-are invalid and restore all edited coordinates. `allow_isolated` applies to
-the same external-neighbor check as other operators; use `true` when outward
-water hydrogens need not each have an external neighbor. Composition, tags,
-and constraints remain unchanged. Acceptance uses the ordinary energy change
+Intramolecular distances are preserved. Optional geometric restraints check
+external contacts and collisions after construction; failed proposals restore
+the edits. Empty restraints disable these checks. Acceptance uses energy
 and temperature. Rejection restores the original coordinates and calculator.
 
 See {ref}`sampling-operator-shared-settings` for regions, weights and checks,

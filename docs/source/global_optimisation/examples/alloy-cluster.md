@@ -14,8 +14,8 @@ compositions or vary the number of Ni atoms around six Cu atoms.
 ```{literalinclude} ../../../../examples/global_optimisation/genetic_algorithm/cu7ni6.yaml
 :language: yaml
 :caption: system
-:start-at: system:
-:end-before: strategy:
+:start-at: "system:"
+:end-before: "strategy:"
 ```
 
 ## runtime
