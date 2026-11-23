@@ -22,6 +22,12 @@ Operators inherit `system.search_units.kind` and can override it with
 act on tagged groups, which can be intact molecules, reactive fragments such as
 OH, or single atoms. They require explicit seed tags.
 
+For `rattle`, `move`, `rotate`, and `bounce`, `particles` is optional. Omit it
+(or use null) to select all eligible particles in the operator's group, which
+defaults to active. A list filters that group by species. Rotation requires a
+rotatable molecular group; bounce requires single-atom particles. Reaction and
+exchange operators still require the species that define their operation.
+
 `rattle`, `move`, and `bounce` support atom-wise proposals, using element symbols
 in `particles`; other BH operators currently reject atom-wise mode. For example,
 this operator moves individual H atoms even with a molecule-wise system default:

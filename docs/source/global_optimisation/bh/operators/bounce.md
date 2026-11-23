@@ -23,7 +23,7 @@ operator for basin-hopping acceptance:
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
-| `particles` | Eligible single-atom species | Required |
+| `particles` | Eligible single-atom species | All eligible particles |
 | `direction` | One of `+x`, `-x`, `+y`, `-y`, `+z`, `-z` | Required |
 | `bias_ratio` | Directional bias, in `(0, 1]` | 0.8 |
 | `max_disp` | Displacement scale in Å | 2.0 |

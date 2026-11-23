@@ -21,7 +21,7 @@ the operator:
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
-| `particles` | Eligible symbols or molecular formulas | Required |
+| `particles` | Eligible symbols or molecular formulas | All eligible particles |
 | `max_disp` | Translation distance in Å | 2.0 |
 
 See {ref}`sampling-operator-shared-settings` for temperature, relative selection

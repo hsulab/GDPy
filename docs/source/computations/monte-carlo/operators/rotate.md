@@ -18,7 +18,7 @@ Place this under `setup.operators`. Preset MC/HMC put temperature under
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
-| `particles` | Eligible tagged molecular formulas | Required |
+| `particles` | Eligible tagged molecular formulas | All eligible particles |
 | `max_angle` | Maximum absolute angle in degrees, finite and in `(0, 180]` | `180.0` |
 | `center` | `com` (center of mass), `cop` (mean position), or a unique element symbol in the molecule | `com` |
 | `axis` | Fixed, nonzero three-vector in Cartesian coordinates; normalized internally | `null` (isotropic random axis) |

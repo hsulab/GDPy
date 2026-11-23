@@ -21,7 +21,7 @@ operator for basin-hopping acceptance:
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
-| `particles` | Eligible symbols or molecular formulas | Required |
+| `particles` | Eligible symbols or molecular formulas | All eligible particles |
 | `rattle_strength` | Half-width of each Cartesian displacement interval, in Å; finite and positive | 0.8 |
 | `rattle_prop` | Independent selection probability per eligible particle; in `(0, 1]` | 0.4 |
 
