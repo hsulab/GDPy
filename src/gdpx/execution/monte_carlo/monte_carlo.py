@@ -62,7 +62,10 @@ def resolve_monte_carlo_system(setup, operators, method_name="monte_carlo"):
             )
         from gdpx.sampling.restraints import normalise_restraints, reject_legacy_geometry
         reject_legacy_geometry(operator)
-        operator['restraints'] = normalise_restraints(operator.get('restraints'))
+        restraints = operator.get('restraints')
+        if restraints is None and method_name != 'biased_monte_carlo':
+            restraints = []
+        operator['restraints'] = normalise_restraints(restraints)
         if method_name != 'biased_monte_carlo' and operator['restraints']:
             raise ValueError('Standard monte_carlo requires empty restraints; use biased_monte_carlo for restrained proposals.')
         operator["temperature"] = float(temperature)

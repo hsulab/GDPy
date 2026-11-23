@@ -29,9 +29,6 @@ strategy:
       particles: [Cu, O]
       temperature: 500.0
       max_disp: 0.8
-      restraints:
-        - name: geometric
-          covalent_ratio: [0.6, 2.0]
       max_random_attempts: 100
       probability: 1.0
   steps_per_chain: 8

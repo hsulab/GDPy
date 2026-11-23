@@ -35,7 +35,7 @@ def test_defaults_optimizer_scheduler_and_roundtrip():
     assert engine.worker.runtime.config.executor.provider == "ase"
     assert engine.worker.runtime.config.executor.method == "min"
     assert engine.worker.driver.setting.driver_cls.keywords["maxstep"] == .1
-    assert engine.operators[0].restraints == []
+    assert engine.operators[0].restraints == [dict(name='geometric', covalent_ratio=[.8, 2.], allow_isolated=False)]
     assert engine.worker.runtime.config.potential == runtime.config.potential
     assert resolve_runtime(engine.as_dict()).executor.as_dict() == engine.as_dict()
     assert source == original

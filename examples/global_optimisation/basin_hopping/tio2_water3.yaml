@@ -36,7 +36,6 @@ strategy:
     temperature: 500.0
     restraints:
       - name: geometric
-        covalent_ratio: [0.7, 2.0]
-        allow_isolated: true
+        allow_isolated: true  # Permit particles without external contacts.
     max_random_attempts: 100
     probability: 1.0

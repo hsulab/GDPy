@@ -11,7 +11,7 @@ from gdpx.exploration.genetic_algorithm.operators import instantiate_a_genetic_o
 GEO = [dict(name='geometric', covalent_ratio=[.8, 2.], allow_isolated=True)]
 
 
-def test_restraints_are_opt_in_and_collision_failure_rolls_back():
+def test_explicit_restraints_and_collision_failure_roll_back():
     a = Atoms('HH', positions=[[0,0,0],[.1,0,0]], tags=[1,2], cell=[10]*3)
     for restraints, valid in [([],True),(GEO,False)]:
         op = parse_operators([dict(method='rattle',particles=['H'],rattle_strength=1e-8,rattle_prop=1.,restraints=restraints)])[0][0]
@@ -62,7 +62,7 @@ def test_connectivity_inheritance_and_pair_override_are_independent():
 
 def test_graph_edges_do_not_depend_on_geometry_ratio():
     a=Atoms('OHH',positions=[[0,0,0],[.97,0,0],[0,.97,0]],tags=[1]*3,cell=[20]*3)
-    config=dict(method='bond_break',particles=['H2O'],detach={'fragment':'H'},connectivity={'bond_overrides':{'O-H':.8}})
+    config=dict(method='bond_break',particles=['H2O'],detach={'fragment':'H'},connectivity={'bond_overrides':{'O-H':.8}},restraints=[])
     op=parse_operators([config])[0][0]
     assert not op.propose(a,np.random.default_rng(1)).valid
     config['connectivity']['bond_overrides']['O-H']=1.1
@@ -91,6 +91,7 @@ def test_ga_local_graph_uses_connectivity_overrides(method):
     parent.info['confid']=1
     for cutoff, count in [(3.2,1),(2.,2)]:
         op=instantiate_a_genetic_operator('mutation',dict(method=method,
+            restraints=[],
             connectivity={'bond_overrides':{'Cu-Cu':cutoff}}),
             dict(bond_distance_dict={(29,29):2.64},connectivity={'bond_scale':1.2}))
         child, description=op.get_new_individual([parent])
@@ -120,3 +121,35 @@ def test_ga_restraints_check_selected_scope_against_environ():
     child,_=op.get_new_individual([parent])
     assert child is not None  # Isolated buffer is a reference, not a restrained particle.
     np.testing.assert_array_equal(child.positions[1:], parent.positions[1:])
+
+
+@pytest.mark.parametrize('kind', ['bh', 'ga', 'biased_monte_carlo', 'monte_carlo'])
+@pytest.mark.parametrize('explicit_empty', [False, True])
+def test_method_restraint_defaults_and_empty_override(kind, explicit_empty):
+    config = dict(method='rattle', rattle_strength=1e-8, rattle_prop=1.)
+    if explicit_empty:
+        config['restraints'] = []
+    original = copy.deepcopy(config)
+    if kind == 'ga':
+        op = instantiate_a_genetic_operator('mutation', config, dict(blmin={(29, 29): 0.}))
+    else:
+        if kind != 'bh':
+            configs, _ = resolve_monte_carlo_system(
+                {'ensemble': {'method': 'nvt', 'temperature': 300}}, [config], kind)
+        else:
+            configs = [config]
+        op = parse_operators(configs)[0][0]
+    expected = [] if explicit_empty or kind == 'monte_carlo' else [
+        dict(name='geometric', covalent_ratio=[.8, 2.], allow_isolated=False)]
+    assert op.restraints == expected
+    assert config == original
+    atoms = Atoms('Cu2', positions=[[1, 1, 1], [1.1, 1, 1]], tags=[1, 2], cell=[20]*3)
+    atoms.info['confid'] = 1
+    if kind == 'ga':
+        child, _ = op.get_new_individual([atoms])
+        assert (child is not None) == (not expected)
+    else:
+        proposal = op.propose(atoms, np.random.default_rng(1))
+        assert proposal.valid == (not expected)
+        if proposal.valid:
+            proposal.rollback()

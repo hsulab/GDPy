@@ -49,9 +49,6 @@ strategy:
             - [5.11238203, 0.0, 0.0]
             - [0.0, 4.42745271, 0.0]
             - [0.0, 0.0, 4.5]
-        restraints:
-          - name: geometric
-            covalent_ratio: [0.6, 2.0]
       - method: rattle
         probability: 0.3
   reproduction:

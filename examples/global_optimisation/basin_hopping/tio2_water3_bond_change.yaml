@@ -37,8 +37,7 @@ strategy:
       temperature: 500.0
       restraints:
         - name: geometric
-          covalent_ratio: [0.7, 2.0]
-          allow_isolated: true
+          allow_isolated: true  # Permit particles without external contacts.
       probability: 0.5
     - method: bond_break
       particles: [H2O]
@@ -48,8 +47,7 @@ strategy:
       cutoffs: [0.8, 1.2]
       restraints:
         - name: geometric
-          covalent_ratio: [0.8, 1.2]
-          allow_isolated: true
+          allow_isolated: true  # Permit particles without external contacts.
       temperature: 500.0
       probability: 0.25
     - method: bond_form
@@ -59,7 +57,6 @@ strategy:
       cutoffs: [1.2, 3.5]
       restraints:
         - name: geometric
-          covalent_ratio: [0.8, 1.2]
-          allow_isolated: true
+          allow_isolated: true  # Permit particles without external contacts.
       temperature: 500.0
       probability: 0.25

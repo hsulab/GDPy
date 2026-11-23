@@ -6,8 +6,9 @@ from ase.data import covalent_radii
 
 
 def normalise_restraints(value=None):
+    """Use geometric defaults unless an explicit empty list disables checks."""
     if value is None:
-        return []
+        value = [dict(name='geometric')]
     if not isinstance(value, list):
         raise ValueError('restraints must be a list.')
     result = []

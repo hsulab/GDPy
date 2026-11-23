@@ -39,7 +39,7 @@ class BaseMCOperator(abc.ABC):
         Args:
             temperature: Monte Carlo temperature [K].
             pressure: Monte Carlo pressure [bar].
-            restraints: Explicit proposal validity checks; empty by default.
+            restraints: Proposal validity checks; geometric by default, [] disables.
             connectivity: Independent chemical bond settings for local graphs.
 
         """
