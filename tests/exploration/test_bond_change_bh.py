@@ -27,6 +27,8 @@ def water():
 
 def operators(**settings):
     params = dict(method="bond_break", particles=["H"], bond=["O", "H"])
+    if settings.get("method", "bond_break") == "bond_break":
+        params.update(particles=["H2O"], products=["HO", "H"])
     params.update(settings)
     ops, _ = parse_operators([params])
     for op in ops:
@@ -131,7 +133,7 @@ def test_pending_resume_matches_positions_tags_history_and_rng(tmp_path):
 
 def test_pending_resume_accepts_equivalent_normalized_inputs(tmp_path):
     assert run(tmp_path, Worker(pending=True)).status is EvaluationStatus.PENDING
-    equivalent = operators(particles=["H"], bond="H-O")
+    equivalent = operators(particles=["H2O"], bond="H-O")
     assert run(tmp_path, Worker(), ops=equivalent).status is EvaluationStatus.FINISHED
 
 
@@ -149,7 +151,7 @@ def test_resume_rejects_checkpoint_without_geometry_version(tmp_path):
 
 @pytest.mark.parametrize("settings", [
     dict(covalent_ratio=[0.8, 1.3]), dict(cutoffs=[0.8, 2.5]),
-    dict(particles=["O"]), dict(bond="O-O"),
+    dict(products=["H", "HO"]), dict(bond="O-O"),
 ])
 def test_resume_rejects_changed_or_removed_bond_policy(tmp_path, settings):
     run(tmp_path, Worker(pending=True))
@@ -164,8 +166,8 @@ def test_resume_rejects_changed_or_removed_bond_policy(tmp_path, settings):
 def test_interruption_with_split_and_merged_tags_replays_exactly(tmp_path, monkeypatch, boundary):
     from gdpx.exploration.basin_hopping import chain
     baseline_rng = np.random.default_rng(9)
-    expected = run(tmp_path / "baseline", Worker(), rng=baseline_rng, steps=3)
-    worker = Worker()
+    expected = run(tmp_path / "baseline", Worker(relax="recombine"), rng=baseline_rng, steps=3)
+    worker = Worker(relax="recombine")
     submit, commit = worker.run, chain._commit
     calls = []
     def fail_submission(frames):
@@ -185,7 +187,7 @@ def test_interruption_with_split_and_merged_tags_replays_exactly(tmp_path, monke
         with pytest.raises(RuntimeError, match="interrupted"):
             run(tmp_path / "resume", worker, steps=3)
     rng = np.random.default_rng(100)
-    actual = run(tmp_path / "resume", Worker(), rng=rng, steps=3)
+    actual = run(tmp_path / "resume", Worker(relax="recombine"), rng=rng, steps=3)
     np.testing.assert_array_equal(actual.endpoints[0].positions, expected.endpoints[0].positions)
     np.testing.assert_array_equal(actual.endpoints[0].get_tags(), expected.endpoints[0].get_tags())
     assert rng.bit_generator.state == baseline_rng.bit_generator.state

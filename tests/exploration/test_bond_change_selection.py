@@ -40,7 +40,7 @@ def test_fixed_selected_atoms_are_not_replaced_by_an_unselected_atom():
 def test_single_atom_break_wrapper_roundtrip_and_rollback():
     atoms = water()
     original = {name: values.copy() for name, values in atoms.arrays.items()}
-    op = parse_operators([dict(method="bond_break", particles=["H"], bond="O-H")])[0][0]
+    op = parse_operators([dict(method="bond_break", particles=["H2O"], products=["HO", "H"], bond="O-H")])[0][0]
     op._print = op._debug = lambda *args: None
     prepare_operators([op], sorted(set(atoms.numbers)))
     assert "moving_particles" not in op.as_dict()

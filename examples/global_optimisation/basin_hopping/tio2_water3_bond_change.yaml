@@ -35,7 +35,8 @@ strategy:
       allow_isolated: true
       probability: 0.5
     - method: bond_break
-      particles: [H]
+      particles: [H2O]
+      products: [HO, H]
       bond: [O, H]
       cutoffs: [0.8, 1.2]
       covalent_ratio: [0.8, 1.2]

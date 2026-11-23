@@ -109,3 +109,8 @@ def test_bond_form_acceptor_respects_scope(scope,valid):
     proposal=operator.propose(a,np.random.default_rng(1))
     assert proposal.valid==valid
     if valid: proposal.rollback()
+
+
+def test_products_are_required_without_legacy_fallback():
+    with pytest.raises(ValueError, match="products must contain"):
+        parse_operators([dict(method="bond_break", particles=["H"], bond="O-H")])
