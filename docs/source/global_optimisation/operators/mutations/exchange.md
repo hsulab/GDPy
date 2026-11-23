@@ -55,8 +55,9 @@ interpreting a variable-composition search.
 ## insertion modes
 
 Without `anchors`, a new particle is placed randomly inside `region` and
-checked by any explicitly configured `restraints`. No restraints are applied
-by default. `max_attempts`, which defaults to `1000`, limits the number of
+checked by `restraints`, which defaults to a geometric check with
+`covalent_ratio: [0.8, 2.0]` and `allow_isolated: false`.
+Set `restraints: []` to disable it. `max_attempts`, which defaults to `1000`, limits the number of
 placement trials.
 
 Set `anchors` to place species at graph-derived adsorption sites instead. A

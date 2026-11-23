@@ -13,8 +13,7 @@ Move one selected atomic particle toward a stationary site:
   cutoffs: [0.0, 3.5]
   restraints:
     - name: geometric
-      covalent_ratio: [0.8, 2.0]
-      allow_isolated: true
+      allow_isolated: true  # Permit particles without external contacts.
 ```
 
 `particles` selects existing search particles within the operator's scope and

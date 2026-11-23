@@ -112,8 +112,9 @@ adsorbate_exchange
 ## proposal settings and acceptance
 
 `probability` is a relative operator-selection weight, not an acceptance
-probability. `restraints` defaults to an empty list. Add a named `geometric`
-restraint to reject collisions or isolated particles. `connectivity` defines
+probability. `restraints` defaults to a `geometric` entry with
+`covalent_ratio: [0.8, 2.0]` and `allow_isolated: false`.
+Set `restraints: []` to disable collision and isolation checks. `connectivity` defines
 chemical edges independently and inherits the system bond settings.
 See {ref}`sampling-operator-shared-settings` for the schema.
 

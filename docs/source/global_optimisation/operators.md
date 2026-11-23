@@ -59,9 +59,9 @@ operators/mutations/index
 
 ## proposal restraints and connectivity
 
-All GA operators accept `restraints: []` (the default). Add
-`{name: geometric, covalent_ratio: [0.8, 2.0], allow_isolated: false}` to the
-list to check offspring geometry. Builder distance settings do not enable
+GA proposal operators default to
+`restraints: [{name: geometric, covalent_ratio: [0.8, 2.0], allow_isolated: false}]`.
+Set `restraints: []` to disable offspring geometry checks. Builder distance settings do not enable
 operator restraints. Checks include retained environment atoms.
 
 Cluster mutations use `connectivity.bond_scale` and `bond_overrides` for their

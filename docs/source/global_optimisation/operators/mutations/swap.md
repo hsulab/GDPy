@@ -25,7 +25,7 @@ atoms have tag 0, is never selected.
 | --- | --- | --- |
 | `particles` | all detected pairs | Particle types that may exchange positions. A flat list permits every pairwise combination; a list of two-item lists permits only those explicit pairs. |
 | `swap_ratio` | `0.33` | Fraction used to determine the requested number of exchanges from the average number of particles per mobile type. At least one exchange is requested. |
-| `restraints` | `[]` | Explicit offspring checks; use a `geometric` entry for collision and isolation checks. |
+| `restraints` | `[{name: geometric}]` | Offspring checks; geometric defaults are `covalent_ratio: [0.8, 2.0]` and `allow_isolated: false`. Set `[]` to disable. |
 
 For example, this configuration permits only Cu/Ni exchanges and requests one
 exchange for the Cu7Ni6 example composition:
@@ -35,9 +35,6 @@ mutation:
   method: swap
   particles: [Cu, Ni]
   swap_ratio: 0.2
-  restraints:
-    - name: geometric
-      covalent_ratio: [0.7, 2.0]
 ```
 
 With more than two types, a flat list enables every combination:

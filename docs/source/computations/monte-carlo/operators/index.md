@@ -78,9 +78,7 @@ cavity_exchange
 | `region` | Region used to select particles and, for exchange, place insertions | Automatic region |
 | `max_random_attempts` | Maximum proposal attempts where supported | 1000 |
 
-Proposal restraints are opt-in. Omitted `restraints` or `restraints: []` means
-no geometry rejection. Standard `monte_carlo` and `hybrid_monte_carlo` require
-an empty list; biased MC and global optimisation may specify:
+GA, BH, and biased MC use the following geometric restraint by default:
 
 ```yaml
 restraints:
@@ -88,6 +86,9 @@ restraints:
     covalent_ratio: [0.8, 2.0]
     allow_isolated: false
 ```
+
+Set `restraints: []` to disable it. Standard `monte_carlo` and
+`hybrid_monte_carlo` default to and require an empty list.
 
 The lower ratio prevents collisions. Unless `allow_isolated: true`, a moved
 particle must have an external contact within the upper ratio. Internal bonds

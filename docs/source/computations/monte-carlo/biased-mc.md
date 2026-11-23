@@ -78,9 +78,9 @@ rules; they do not restore equilibrium sampling after minimisation. The same
 operator/ensemble restrictions apply as in {doc}`ensembles`: species changes
 require SUVT or UVT, and particle exchange requires UVT.
 
-Biased MC has no proposal restraints by default. Configure a named
-`geometric` entry under an operator's `restraints` to enable distance and
-isolation checks. A failed restraint consumes a step without minimisation and
+Biased MC defaults to a `geometric` restraint with
+`covalent_ratio: [0.8, 2.0]` and `allow_isolated: false`.
+Set `restraints: []` on an operator to disable these checks. A failed restraint consumes a step without minimisation and
 retains the previous state. See {doc}`operators/index` for the shared schema.
 
 ## output and restart
