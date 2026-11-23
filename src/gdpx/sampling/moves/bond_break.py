@@ -1,5 +1,4 @@
 """Fragment splitting proposals with scoped destination selection."""
-from collections import Counter
 from collections.abc import Mapping
 
 import numpy as np
@@ -22,34 +21,39 @@ def formula(value):
     return counts
 
 
-def _settings(particles, products, bond, acceptor, cutoffs, covalent_ratio):
+def _settings(particles, detach, attach, cutoffs, covalent_ratio):
     if not isinstance(particles, (list, tuple)) or not particles:
         raise ValueError('particles must list parent molecular formulas.')
-    if not isinstance(products, (list, tuple)) or len(products) != 2:
-        raise ValueError('products must contain [stationary, moving] formulas.')
-    total = Counter(formula(products[0])) + Counter(formula(products[1]))
-    if any(formula(p) != total for p in particles):
-        raise ValueError('Each parent must have the combined composition of products.')
+    if not isinstance(detach, Mapping) or 'fragment' not in detach:
+        raise ValueError('detach.fragment is required.')
+    if detach.keys() - {'fragment', 'bond'}:
+        raise ValueError('detach accepts fragment and optional bond.')
+    wanted = formula(detach['fragment'])
+    for parent in particles:
+        counts = formula(parent)
+        if any(n > counts.get(symbol, 0) for symbol, n in wanted.items()) or counts == wanted:
+            raise ValueError('detach.fragment must be a proper part of each parent particle.')
+    bond = detach.get('bond')
     pair = None if bond is None else list(element_pair(bond.split('-') if isinstance(bond, str) else bond))
     from gdpx.structures.geometry.bond_change import _bounds
     window, ratios = _bounds(cutoffs, 'cutoffs'), _bounds(covalent_ratio, 'covalent_ratio')
     if not 0 <= window[0] < window[1] or not 0 < ratios[0] < 1 < ratios[1]:
         raise ValueError('Invalid cutoffs or covalent_ratio bounds.')
-    destination = {} if acceptor is None else acceptor
+    destination = {} if attach is None else attach
     if not isinstance(destination, Mapping) or destination.keys() - {'method', 'group', 'radius_scale'}:
-        raise ValueError('acceptor accepts method, group and radius_scale.')
+        raise ValueError('attach accepts method, group and radius_scale.')
     destination = dict(destination)
     method = destination.setdefault('method', 'shell')
     if method not in {'shell', 'sites'}:
-        raise ValueError('acceptor.method must be shell or sites.')
+        raise ValueError('attach.method must be shell or sites.')
     if 'group' in destination and (method != 'sites' or not isinstance(destination['group'], str) or not destination['group'].strip()):
-        raise ValueError('acceptor.group requires sites and a nonempty group expression.')
+        raise ValueError('attach.group requires sites and a nonempty group expression.')
     radii = _bounds(destination.get('radius_scale', [1.5, 2.] if method == 'shell' else [1., 1.2]), 'radius_scale')
     if not 0 < radii[0] <= radii[1]:
         raise ValueError('radius_scale must satisfy 0 < inner <= outer.')
     destination['radius_scale'] = radii
-    return dict(particles=list(particles), products=list(products), bond=pair,
-                acceptor=destination, cutoffs=window, covalent_ratio=ratios)
+    return dict(particles=list(particles), detach=dict(fragment=detach["fragment"], bond=pair),
+                attach=destination, cutoffs=window, covalent_ratio=ratios)
 
 
 def _propose_fragment(operator, atoms, rng):
@@ -75,7 +79,7 @@ def _propose_fragment(operator, atoms, rng):
     mask = np.zeros(len(atoms), bool)
     mask[list(scope)] = True
     graph, edges = operator.fragment_policy.graph(atoms, active=mask)
-    wanted = [formula(p) for p in config['products']]
+    wanted = formula(config['detach']['fragment'])
     parents = [formula(p) for p in config['particles']]
     choices = []
     for tag in sorted(eligible - {0}):
@@ -88,7 +92,7 @@ def _propose_fragment(operator, atoms, rng):
         for i, j in edges:
             if i not in parent or j not in parent:
                 continue
-            if config['bond'] is not None and list(element_pair((atoms[i].symbol, atoms[j].symbol))) != config['bond']:
+            if config['detach']['bond'] is not None and list(element_pair((atoms[i].symbol, atoms[j].symbol))) != config['detach']['bond']:
                 continue
             if not config['cutoffs'][0] <= atoms.get_distance(i, j, mic=True) <= config['cutoffs'][1]:
                 continue
@@ -97,14 +101,14 @@ def _propose_fragment(operator, atoms, rng):
                 rest = parent - part
                 if stationary in part or not rest or part & fixed:
                     continue
-                if [formula(atoms[sorted(x)].get_chemical_formula()) for x in (rest, part)] == wanted:
+                if formula(atoms[sorted(part)].get_chemical_formula()) == wanted:
                     choices.append((stationary, moving, sorted(rest), sorted(part), parent))
-    dest = config['acceptor']
+    dest = config['attach']
     sites = scope
     if dest['method'] == 'sites' and 'group' in dest:
         selected = evaluate_group_expression(atoms, dest['group'])
         if any(i < 0 or i >= len(atoms) for i in selected):
-            raise ValueError('acceptor.group contains out-of-range indices.')
+            raise ValueError('attach.group contains out-of-range indices.')
         sites = scope & set(selected)
     if not choices:
         return None
@@ -137,8 +141,8 @@ def _propose_fragment(operator, atoms, rng):
             atoms.arrays['tags'][part] = new_tag
             event = dict(operation='break', pair=[int(stationary), int(moving)], moved_indices=part,
                 tag_indices=part, tags_before=tags[part].tolist(), tags_after=[new_tag]*len(part),
-                bond_distance=float(distances[stationary,moving]), acceptor_site=int(center),
-                products=config['products'])
+                bond_distance=float(distances[stationary,moving]), attach_site=int(center),
+                products=[atoms[rest].get_chemical_formula(), atoms[part].get_chemical_formula()])
             operator._transaction.set_info('bond_change', event)
             operator._state['bond_change'] = event
             operator._extra_info = f'BondBreak_{stationary}_{moving}'
@@ -148,15 +152,17 @@ def _propose_fragment(operator, atoms, rng):
 
 
 class BondBreakOperator(BondOperator):
-    """Split a parent particle and translate its second product."""
+    """Split a parent particle and translate its detached fragment."""
 
     name = "bond_break"
-    geometry_version = 5
+    geometry_version = 6
 
-    def __init__(self, particles=None, bond=None, cutoffs=(0.0, 3.5),
-                 covalent_ratio=(0.8, 1.2), products=None, acceptor=None, **kwargs):
+    def __init__(self, particles=None, detach=None, cutoffs=(0.0, 3.5),
+                 covalent_ratio=(0.8, 1.2), attach=None, **kwargs):
         reject_obsolete_arguments(kwargs)
-        settings = _settings(particles, products, bond, acceptor, cutoffs, covalent_ratio)
+        if {'products', 'bond', 'acceptor'} & kwargs.keys():
+            raise TypeError('bond_break uses detach.fragment, detach.bond and attach instead of products, bond and acceptor.')
+        settings = _settings(particles, detach, attach, cutoffs, covalent_ratio)
         super().__init__(settings, **kwargs)
 
     def _propose(self, atoms, rng):

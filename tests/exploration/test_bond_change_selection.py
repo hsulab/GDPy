@@ -40,7 +40,7 @@ def test_fixed_selected_atoms_are_not_replaced_by_an_unselected_atom():
 def test_single_atom_break_wrapper_roundtrip_and_rollback():
     atoms = water()
     original = {name: values.copy() for name, values in atoms.arrays.items()}
-    op = parse_operators([dict(method="bond_break", particles=["H2O"], products=["HO", "H"], bond="O-H")])[0][0]
+    op = parse_operators([dict(method="bond_break", particles=["H2O"], detach={"fragment": "H", "bond": "O-H"})])[0][0]
     op._print = op._debug = lambda *args: None
     prepare_operators([op], sorted(set(atoms.numbers)))
     assert "moving_particles" not in op.as_dict()
@@ -137,7 +137,7 @@ def test_form_wrapper_roundtrip_rollback_and_stationary_acceptor():
     atoms = acceptor_fixture()
     before = {name: values.copy() for name, values in atoms.arrays.items()}
     op = parse_operators([dict(method="bond_form", particles=["H"],
-                               acceptor={"group": "index 1"})])[0][0]
+                               attach={"group": "index 1"})])[0][0]
     op._print = op._debug = lambda *args: None
     prepare_operators([op], sorted(set(atoms.numbers)))
     assert parse_operators([op.as_dict()])[0][0].as_dict() == op.as_dict()

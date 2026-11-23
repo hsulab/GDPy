@@ -28,11 +28,14 @@ def water():
 def operators(**settings):
     params = dict(method="bond_break", particles=["H"], bond=["O", "H"])
     if settings.get("method", "bond_break") == "bond_break":
-        params.update(particles=["H2O"], products=["HO", "H"])
+        params.update(particles=["H2O"], detach={"fragment": "H"})
     params.update(settings)
+    if params["method"] == "bond_break":
+        params["detach"] = dict(params["detach"])
+        params["detach"].setdefault("bond", params.pop("bond", None))
     if params["method"] == "bond_form":
         params.pop("bond", None)
-        params.setdefault("acceptor", {"group": "symbol O"})
+        params.setdefault("attach", {"group": "symbol O"})
     ops, _ = parse_operators([params])
     for op in ops:
         op._print = op._debug = lambda *args: None
@@ -154,7 +157,7 @@ def test_resume_rejects_checkpoint_without_geometry_version(tmp_path):
 
 @pytest.mark.parametrize("settings", [
     dict(covalent_ratio=[0.8, 1.3]), dict(cutoffs=[0.8, 2.5]),
-    dict(products=["H", "HO"]), dict(bond="O-O"),
+    dict(detach={"fragment":"HO"}), dict(bond="O-O"),
 ])
 def test_resume_rejects_changed_or_removed_bond_policy(tmp_path, settings):
     run(tmp_path, Worker(pending=True))
@@ -202,7 +205,7 @@ def test_form_history_and_acceptor_group_checkpoint_recovery(tmp_path):
     start.set_tags([0, 1, 2, 1])
 
     def execute(group, pending=False):
-        ops = operators(method="bond_form", particles=["H"], acceptor={"group": group})
+        ops = operators(method="bond_form", particles=["H"], attach={"group": group})
         frame = start.copy()
         frame.calc = SinglePointCalculator(frame, energy=0., forces=np.zeros((len(frame), 3)))
         return run_hopping_rounds([frame], Worker(pending=pending), ops, [1.], 1,

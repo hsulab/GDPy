@@ -24,11 +24,14 @@ def operator(frame=None, **kwargs):
     settings = dict(method="bond_break", particles=["H"], bond=["O", "H"],
                     allow_isolated=True)
     if kwargs.get("method", "bond_break") == "bond_break":
-        settings.update(particles=["H2O"], products=["HO", "H"])
+        settings.update(particles=["H2O"], detach={"fragment": "H"})
     settings.update(kwargs)
+    if settings["method"] == "bond_break":
+        settings["detach"] = dict(settings["detach"])
+        settings["detach"].setdefault("bond", settings.pop("bond", None))
     if settings["method"] == "bond_form":
         settings.pop("bond", None)
-        settings.setdefault("acceptor", {"group": "symbol O"})
+        settings.setdefault("attach", {"group": "symbol O"})
     op = parse_operators([settings])[0][0]
     op._print = op._debug = lambda *args: None
     if frame is not None:
@@ -73,7 +76,7 @@ def test_break_translates_a_multiatom_fragment():
     frame = Atoms("CCHH", positions=[[5, 5, 5], [6.5, 5, 5], [5, 6, 5], [6.5, 6, 5]],
                   tags=[1]*4, cell=[20]*3, pbc=True)
     original = {name: values.copy() for name, values in frame.arrays.items()}
-    proposal = operator(frame, particles=["C2H2"], products=["CH", "CH"], bond="C-C").propose(frame, np.random.default_rng(2))
+    proposal = operator(frame, particles=["C2H2"], detach={"fragment": "CH", "bond": "C-C"}).propose(frame, np.random.default_rng(2))
     assert proposal.valid
     proposal.rollback()
     for name, values in original.items():
@@ -112,7 +115,7 @@ def test_periodic_bond_uses_minimum_image():
 ])
 def test_cycles_and_intracomponent_formation_are_skipped(mode, positions):
     frame = Atoms("C3", positions=positions, tags=[1]*3, cell=[20]*3)
-    op = operator(frame, method=f"bond_{mode}", particles=(["C3"] if mode == "break" else ["C"]), **({"products": ["C2", "C"]} if mode == "break" else {}), bond=["C", "C"], cutoffs=([0., 1.8] if mode == "break" else [2., 3.5]))
+    op = operator(frame, method=f"bond_{mode}", particles=(["C3"] if mode == "break" else ["C"]), **({"detach": {"fragment": "C", "bond": ["C", "C"]}} if mode == "break" else {}), bond=["C", "C"], cutoffs=([0., 1.8] if mode == "break" else [2., 3.5]))
     proposal = op.propose(frame, np.random.default_rng(1))
     assert not proposal.valid and proposal.closed
     np.testing.assert_array_equal(frame.positions, positions)
@@ -204,7 +207,7 @@ def test_conflicting_fragment_policies_are_rejected():
 def test_hydrogen_bond_uses_its_own_covalent_radii():
     frame = Atoms("H2", positions=[[5, 5, 5], [5.7, 5, 5]], tags=[1, 1], cell=[20]*3)
     frame.set_constraint(FixAtoms(indices=[0]))
-    op = operator(frame, particles=["H2"], products=["H", "H"], bond=["H", "H"])
+    op = operator(frame, particles=["H2"], detach={"fragment": "H", "bond": ["H", "H"]})
     proposal = op.propose(frame, np.random.default_rng(1))
     assert proposal.valid
     assert frame.get_distance(0, 1) >= 0.93
@@ -215,7 +218,7 @@ def test_periodic_alias_of_target_distance_is_rejected():
     frame = Atoms("OH", positions=[[0.5, 1, 1], [1.5, 1, 1]], tags=[1, 1], cell=[2.5]*3, pbc=True)
     frame.set_constraint(FixAtoms(indices=[0]))
     positions = frame.positions.copy()
-    op = operator(frame, particles=["HO"], products=["O", "H"], acceptor={"radius_scale": [3., 4.]}, cutoffs=[0., 1.2], max_random_attempts=3, skip_distance_check=True)
+    op = operator(frame, particles=["HO"], detach={"fragment": "H"}, attach={"radius_scale": [3., 4.]}, cutoffs=[0., 1.2], max_random_attempts=3, skip_distance_check=True)
     proposal = op.propose(frame, np.random.default_rng(1))
     assert not proposal.valid
     np.testing.assert_array_equal(frame.positions, positions)

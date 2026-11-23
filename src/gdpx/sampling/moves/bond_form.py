@@ -1,4 +1,4 @@
-"""Place a selected atomic particle near a scoped acceptor site."""
+"""Place a selected atomic particle near a scoped attach site."""
 from collections.abc import Mapping
 
 import numpy as np
@@ -11,33 +11,33 @@ from gdpx.sampling.moves._bond import BondOperator
 
 class BondFormOperator(BondOperator):
     name = "bond_form"
-    geometry_version = 5
+    geometry_version = 6
 
     def __init__(self, particles=None, cutoffs=(0.0, 3.5),
-                 covalent_ratio=(0.8, 1.2), acceptor=None, **kwargs):
+                 covalent_ratio=(0.8, 1.2), attach=None, **kwargs):
         reject_obsolete_arguments(kwargs)
-        if {'bond', 'acceptor_group'} & kwargs.keys():
-            raise TypeError('bond_form uses acceptor.group instead of bond and acceptor_group.')
+        if {'bond', 'acceptor', 'acceptor_group'} & kwargs.keys():
+            raise TypeError('bond_form uses attach.group instead of bond, acceptor and acceptor_group.')
         if (not isinstance(particles, (list, tuple)) or not particles
                 or any(not isinstance(p, str) or p not in atomic_numbers for p in particles)):
             raise ValueError('particles must list atomic particle symbols.')
         window, ratios = _bounds(cutoffs, 'cutoffs'), _bounds(covalent_ratio, 'covalent_ratio')
         if not 0 <= window[0] < window[1] or not 0 < ratios[0] < 1 < ratios[1]:
             raise ValueError('Invalid cutoffs or covalent_ratio bounds.')
-        destination = {} if acceptor is None else acceptor
+        destination = {} if attach is None else attach
         if not isinstance(destination, Mapping) or destination.keys() - {'method', 'group', 'radius_scale'}:
-            raise ValueError('acceptor accepts method, group and radius_scale.')
+            raise ValueError('attach accepts method, group and radius_scale.')
         destination = dict(destination)
         if destination.setdefault('method', 'sites') != 'sites':
-            raise ValueError('bond_form acceptor.method must be sites.')
+            raise ValueError('bond_form attach.method must be sites.')
         if 'group' in destination and (not isinstance(destination['group'], str) or not destination['group'].strip()):
-            raise ValueError('acceptor.group must be a nonempty group expression.')
+            raise ValueError('attach.group must be a nonempty group expression.')
         radius = _bounds(destination.get('radius_scale', [1., 1.]), 'radius_scale')
         if not 0 < radius[0] <= radius[1] < ratios[1]:
             raise ValueError('radius_scale must satisfy 0 < inner <= outer < upper covalent_ratio.')
         destination['radius_scale'] = radius
         super().__init__(dict(particles=sorted(set(particles)), cutoffs=window,
-            covalent_ratio=ratios, acceptor=destination), **kwargs)
+            covalent_ratio=ratios, attach=destination), **kwargs)
 
     def _propose(self, atoms, rng):
         self._extra_info = 'BondForm_Skipped'
@@ -61,12 +61,12 @@ class BondFormOperator(BondOperator):
                     raise ValueError('Bond moves require constraints exposing fixed indices.')
                 fixed.update(constraint.get_indices())
         moving = sorted(set(moving) & scope - fixed)
-        dest = self.settings['acceptor']
+        dest = self.settings['attach']
         sites = scope
         if 'group' in dest:
             selected = evaluate_group_expression(atoms, dest['group'])
             if any(i < 0 or i >= len(atoms) for i in selected):
-                raise ValueError('acceptor.group contains out-of-range indices.')
+                raise ValueError('attach.group contains out-of-range indices.')
             sites = scope & set(selected)
         radii = covalent_radii[atoms.numbers]
         distances = atoms.get_all_distances(mic=True)
@@ -94,7 +94,7 @@ class BondFormOperator(BondOperator):
             if valid:
                 event = dict(operation='form', pair=[int(stationary), int(moving)],
                     moved_indices=[int(moving)], tag_indices=[], tags_before=[], tags_after=[],
-                    bond_distance=float(actual[stationary]), acceptor_site=int(stationary))
+                    bond_distance=float(actual[stationary]), attach_site=int(stationary))
                 # Persistent tags are reconciled after relaxation by the search
                 # engine; proposal selection must not merge a substrate-bound H.
                 self._transaction.set_info('bond_change', event)

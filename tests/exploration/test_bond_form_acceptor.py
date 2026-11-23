@@ -13,7 +13,7 @@ def fixture(scope='active', group='index 2', **kwargs):
                   tags=[0, 1, 2], cell=[20]*3, pbc=True)
     atoms.set_constraint(FixAtoms(indices=[0, 2]))
     settings = dict(method='bond_form', particles=['H'], scope=scope,
-                    acceptor={'group': group})
+                    attach={'group': group})
     settings.update(kwargs)
     op = parse_operators([settings])[0][0]
     op.search_space = SearchSpace()
@@ -60,7 +60,7 @@ def test_fixed_moving_particle_is_skipped():
 
 
 def test_shell_range_and_periodic_distance():
-    atoms, op = fixture(acceptor={'group': 'index 2', 'radius_scale': [1.01, 1.1]})
+    atoms, op = fixture(attach={'group': 'index 2', 'radius_scale': [1.01, 1.1]})
     atoms.positions[1] = [19, 0, 0]
     atoms.positions[2] = [1, 0, 0]
     proposal = op.propose(atoms, np.random.default_rng(2))
@@ -69,8 +69,8 @@ def test_shell_range_and_periodic_distance():
 
 
 @pytest.mark.parametrize('kwargs', [dict(bond=['H','O']), dict(acceptor_group='symbol O'),
-    dict(acceptor={'method':'shell'}), dict(acceptor={'radius_scale':[1.,1.3]}),
-    dict(acceptor={'group':''})])
+    dict(attach={'method':'shell'}), dict(attach={'radius_scale':[1.,1.3]}),
+    dict(attach={'group':''})])
 def test_invalid_or_removed_arguments(kwargs):
     with pytest.raises((ValueError, TypeError)):
         fixture(**kwargs)
