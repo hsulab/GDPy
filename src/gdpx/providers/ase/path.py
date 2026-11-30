@@ -46,13 +46,15 @@ def convert_atoms(atoms: Atoms) -> Atoms:
         cell=atoms.get_cell().copy(),
         pbc=copy.deepcopy(atoms.get_pbc()),
     )
+    atoms_to_save.set_constraint(copy.deepcopy(atoms.constraints))
     if "tags" in atoms.arrays:
         atoms_to_save.set_tags(atoms.get_tags())
     if atoms.get_kinetic_energy() > 0.0:
         atoms_to_save.set_momenta(atoms.get_momenta())
     results = dict(
         energy=atoms.get_potential_energy(),
-        forces=copy.deepcopy(atoms.get_forces()),
+        # Store calculator forces; constraints must only affect dynamics.
+        forces=copy.deepcopy(atoms.get_forces(apply_constraint=False)),
     )
     spc = SinglePointCalculator(atoms, **results)
     atoms_to_save.calc = spc

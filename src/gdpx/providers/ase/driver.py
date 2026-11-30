@@ -141,7 +141,8 @@ def save_trajectory(atoms, traj_fpath) -> None:
 
     results = dict(
         energy=atoms.get_potential_energy(),
-        forces=copy.deepcopy(atoms.get_forces()),
+        # Store calculator forces; constraints must only affect dynamics.
+        forces=copy.deepcopy(atoms.get_forces(apply_constraint=False)),
     )
     try:
         results.update(stress=atoms.get_stress())
