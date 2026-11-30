@@ -49,6 +49,12 @@ def _completed_evaluations(directory):
     return WorkerMetadata(directory).completed_evaluations()
 
 
+def _empty_candidate_skipped(directory):
+    """An empty input is terminal, but has no calculation results to retrieve."""
+    path = pathlib.Path(directory) / "gdp-skip.json"
+    return path.is_file() and json.loads(path.read_text()).get("reason") == "empty_atoms"
+
+
 @dataclasses.dataclass(frozen=True)
 class DriverFailure:
     """One failed structure in a driver batch."""
@@ -156,6 +162,19 @@ def run_computation_in_commandline(
         metadata.worker, {}).get("candidate_failure_policy") == "skip")
     failures: list[DriverFailure] = []
 
+    def _skip_empty(dirname, atoms):
+        if len(atoms):
+            return False
+        candidate_dir = directory / dirname
+        candidate_dir.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(candidate_dir / "gdp-skip.json", json.dumps({
+            "reason": "empty_atoms", "message": "Input structure contains zero atoms.",
+        }))
+        config.logger.warning(f"Skipping empty structure in {dirname}: zero atoms; no calculation performed.")
+        if progress_func is not None:
+            progress_func(dirname, True)
+        return True
+
     def _record_failure(gi: int, dirname: str, d_idx: int, driver: SingleStructureExecutor, error: Exception) -> None:
         traceback_text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
         failure = DriverFailure(
@@ -187,6 +206,8 @@ def run_computation_in_commandline(
             if not share_wdir:
                 completed = _completed_evaluations(directory)
                 for gi, (dirname, atoms, rs) in enumerate(zip(computation_dirnames, structures, rng_states)):
+                    if _skip_empty(dirname, atoms):
+                        continue
                     if skip_failed and candidate_failure(directory / dirname) is not None:
                         print_func(f"Skipping failed candidate {dirname}.")
                         if progress_func is not None:
@@ -233,6 +254,8 @@ def run_computation_in_commandline(
 
                 temp_wdir = directory / "_shared"
                 for gi, (dirname, atoms, rs) in enumerate(zip(computation_dirnames, structures, rng_states)):
+                    if _skip_empty(dirname, atoms):
+                        continue
                     if dirname in cache_wdirs:
                         if progress_func is not None:
                             progress_func(dirname, True)
@@ -872,7 +895,8 @@ class DriverBasedWorker(CatalogWorker):
     # ------------------------------------------------------------------
 
     def _check_job_convergence(self, job: JobRecord) -> bool:
-        wdir_names = job.wdir_names
+        wdir_names = [w for w in job.wdir_names
+                      if not _empty_candidate_skipped(self.directory / w)]
         if not self._share_wdir:
             wdir_existence = [(self.directory / x).exists() for x in wdir_names]
             nwdir_exists = sum(1 for x in wdir_existence if x)
@@ -882,7 +906,9 @@ class DriverBasedWorker(CatalogWorker):
             # batch's metadata directory, without relying on candN names.
             payload, _ = self._validate_job(job)
             completed = _completed_evaluations(self.directory)
-            for wdir_name, di in zip(wdir_names, payload['driver_indices']):
+            for wdir_name, di in zip(job.wdir_names, payload['driver_indices']):
+                if _empty_candidate_skipped(self.directory / wdir_name):
+                    continue
                 if (self._skips_failed_candidates()
                         and candidate_failure(self.directory / wdir_name) is not None):
                     continue
@@ -898,6 +924,8 @@ class DriverBasedWorker(CatalogWorker):
                     return False
             return True
         else:
+            if not wdir_names:
+                return True
             if self.compact_metadata:
                 return set(wdir_names).issubset(a.info["wdir"] for a in self.metadata.results(job.uid))
             # share_wdir: check cache file
@@ -954,12 +982,15 @@ class DriverBasedWorker(CatalogWorker):
         unretrieved_identifiers = []
         for job in unretrieved_jobs:
             self._validate_job(job)
-            unretrieved_identifiers.append(job.structure_digest)
-            unretrieved_wdirs_.extend(
+            job_wdirs = [
                 self.directory / w for w in job.wdir_names
-                if not (self._skips_failed_candidates()
+                if not _empty_candidate_skipped(self.directory / w)
+                and not (self._skips_failed_candidates()
                         and candidate_failure(self.directory / w) is not None)
-            )
+            ]
+            if job_wdirs:
+                unretrieved_identifiers.append(job.structure_digest)
+                unretrieved_wdirs_.extend(job_wdirs)
 
         unretrieved_wdirs = []
         if given_wdirs is not None:

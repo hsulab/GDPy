@@ -4,6 +4,8 @@ from gdpx.execution.workers.single import SingleWorker
 from gdpx.providers import ComponentConfig, DispatchConfig, RuntimeConfig
 from gdpx.providers.specs import PotentialSpec
 from gdpx.utils.archive import ZSTD_ARCHIVE_NAME
+import pytest
+from ase import Atoms
 
 
 def _runtime(driver, scheduler, *, worker="batch"):
@@ -26,6 +28,58 @@ def _create_computation_dirs(worker, tmp_path):
     for job in worker.job_store.get_running():
         for workdir in job.wdir_names:
             (tmp_path / workdir).mkdir(parents=True, exist_ok=True)
+
+
+@pytest.mark.parametrize("share_wdir", [False, True])
+@pytest.mark.parametrize("only_empty", [False, True])
+def test_empty_candidates_are_skipped_and_retrievable_after_restart(
+    mock_sched, fake_driver, fake_structure, tmp_path, monkeypatch, caplog,
+    share_wdir, only_empty,
+):
+    attempted = []
+    saved = {}
+
+    def run(atoms, **kwargs):
+        assert len(atoms) > 0, "Empty structures must never reach the backend"
+        attempted.append(float(atoms.positions[0, 0]))
+        saved[fake_driver.directory] = atoms.copy()
+        fake_driver.directory.mkdir(parents=True, exist_ok=True)
+
+    def trajectory(**kwargs):
+        assert fake_driver.directory.name != "cand1"
+        return [saved[fake_driver.directory].copy()]
+
+    monkeypatch.setattr(fake_driver, "run", run)
+    monkeypatch.setattr(fake_driver, "read_trajectory", trajectory)
+    worker = DriverBasedWorker(_runtime(fake_driver, mock_sched), directory=tmp_path, batchsize=3)
+    worker._share_wdir = share_wdir
+    before, after = fake_structure.copy(), fake_structure.copy()
+    after.positions[:, 0] += 1.0
+    frames = [Atoms()] if only_empty else [before, Atoms(), after]
+    worker.run(frames)
+    for submitted in mock_sched.submitted_jobs:
+        submitted["func"]()
+    assert attempted == ([] if only_empty else [0.0, 1.0])
+    skipped_dir = tmp_path / ("cand0" if share_wdir else ".") if only_empty else tmp_path / "cand1"
+    assert (skipped_dir / "gdp-skip.json").is_file()
+    assert not (skipped_dir / "traj.xyz").exists()
+    assert "zero atoms; no calculation performed" in caplog.text
+
+    def converged():
+        assert fake_driver.directory != skipped_dir
+        return True
+
+    monkeypatch.setattr(fake_driver, "read_convergence", converged)
+    restarted = DriverBasedWorker(_runtime(fake_driver, mock_sched), directory=tmp_path, batchsize=3)
+    restarted._share_wdir = share_wdir
+    mock_sched.finish()
+    restarted.inspect(resubmit=True)
+    assert len(mock_sched.submitted_jobs) == 1
+    results = restarted.retrieve()
+    assert len(results) == (0 if only_empty else 2)
+    assert len(restarted.job_store.get_retrieved()) == 1
+    if not only_empty:
+        assert [traj[-1].info["wdir"] for traj in results] == ["cand0", "cand2"]
 
 
 def test_runtime_worker_creates_jobs(mock_sched, fake_driver, fake_structure, tmp_path):
