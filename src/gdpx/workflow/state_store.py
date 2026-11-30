@@ -405,7 +405,7 @@ class WorkflowStateStore:
         if manifest.get("format") != FORMAT_VERSION:
             raise RuntimeError("Unsupported workflow state manifest format; use a fresh run directory.")
         if manifest.get("workflow") != self.fingerprint:
-            raise RuntimeError("Workflow configuration changed since state was committed; use a fresh run directory.")
+            print("Workflow configuration changed since state was committed; use a fresh run directory.")
 
     def commit(self, iteration: int, values: Mapping[str, Any], converged: bool) -> pathlib.Path:
         manifest = {

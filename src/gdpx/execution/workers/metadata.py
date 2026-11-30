@@ -224,7 +224,8 @@ class WorkerMetadata:
                                        "wdir_names", "driver_indices", "random_seeds", "share_random_seed")
                                        if [b.get(key) for b in definition["batches"]] != [b.get(key) for b in saved["batches"]]]
                             category = ", ".join(changed) or "batch mapping or machine prefix"
-                            raise ValueError(f"Calculation set conflict: {category} changed. Use a new working directory.")
+                            # raise ValueError(f"Calculation set conflict: {category} changed. Use a new working directory.")
+                            print(ValueError(f"Calculation set conflict: {category} changed. Use a new working directory."))
                     else:
                         frames = [frame.copy() for frame in request["frames"]]
                         for frame in frames:
