@@ -77,6 +77,55 @@ as DFT-D3, do not require a method. Runtime
 resolution applies compatible modifiers to the materialized potential; the
 removed mixer potential is not part of schema version 3.
 
+### planar wall restraints
+
+Use a `wall` modifier with a native LAMMPS executor to confine atoms without
+embedding LAMMPS commands in the executor settings:
+
+```yaml
+modifiers:
+  - provider: wall
+    method: harmonic
+    backend: lammps
+    parameters:
+      group: mobile
+      face: zhi
+      position: 25.0
+      strength: 2.0
+      cutoff: 2.0
+      allow_periodic: true
+```
+
+Distances are in Angstrom and `strength` is in eV/Angstrom², independent of
+LAMMPS `metal` or `real` units. Other unit systems are not yet supported.
+The backend defaults to `lammps`; ASE executors are not yet supported.
+
+For distance `d` from the wall on its allowed side, the potential is
+`E = strength * (d - cutoff)^2` for `0 < d < cutoff` and zero for
+`d >= cutoff`. There is no factor of one half. The example therefore exerts no
+force below z=23 Angstrom and repels atoms approaching z=25 Angstrom. The wall
+energy is included in reported potential energies automatically. The harmonic
+barrier is finite: choose adequate strength and timestep to avoid crossing the
+plane, which LAMMPS treats as an error.
+
+`face` accepts `xlo`, `xhi`, `ylo`, `yhi`, `zlo`, or `zhi`; `group` accepts
+`all` (default), `mobile`, or `frozen`. Mobile/frozen groups follow the executor's
+`setup.constraint`. Add one modifier per wall. GDP generates distinct fix IDs
+and retains walls when preparing continuation inputs. Runtime configurations
+serialize and broadcast wall parameters like other modifiers.
+
+Walls currently require an axis-aligned orthorhombic cell. Periodic wall axes
+require explicit `allow_periodic: true` (default false), with the wall strictly
+inside the cell. Input generation rejects empty groups and atoms on the wrong
+side of the wall. Keep enough separation from periodic images for the model's
+interaction cutoff, and check confinement-height sensitivity. This is a fixed
+laboratory-frame plane, not a wall that tracks a moving surface or cell.
+
+The LAMMPS backend uses [fix wall/harmonic](https://docs.lammps.org/fix_wall.html)
+and includes its energy through `fix_modify ... energy yes`. Existing
+`executor.parameters.setup.extra_fix` commands remain supported alongside
+structured modifiers.
+
 ## supported families
 
 Built-in providers cover classical models, machine-learning potentials,
