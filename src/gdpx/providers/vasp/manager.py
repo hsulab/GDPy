@@ -107,12 +107,10 @@ class VaspManager(BasePotentialManager):
 
             calc = Vasp(directory=directory, command=command)
 
-            # Set some default electronic parameters
-            calc.set_xc_params("PBE")  # incar may not set GGA
-            calc.set(lorbit=10)
-            calc.set(gamma=True)
+            # Read before applying defaults: ASE may only fill unset values.
             if self._can_read_incar(inp_fdict["incar"], is_remote):
                 calc.read_incar(inp_fdict["incar"])
+            self._set_input_defaults(calc)
             self._set_environs(inp_fdict["pp_path"], inp_fdict["vdw_path"])
 
             # Update residual params
@@ -124,12 +122,10 @@ class VaspManager(BasePotentialManager):
             # the vasp process will fail.
             calc = VaspInteractive(directory=directory, command=command, use_socket=use_socket)
 
-            # Set some default electronic parameters
-            calc.set_xc_params("PBE")  # incar may not set GGA
-            calc.set(lorbit=10)
-            calc.set(gamma=True)
+            # Read before applying defaults: ASE may only fill unset values.
             if self._can_read_incar(inp_fdict["incar"], is_remote):
                 calc.read_incar(inp_fdict["incar"])
+            self._set_input_defaults(calc)
 
             # Set some vasp_interactive parameters
             calc.set(potim=0.0)
@@ -148,6 +144,17 @@ class VaspManager(BasePotentialManager):
         self.calc = calc
 
         return
+
+    @staticmethod
+    def _set_input_defaults(calc) -> None:
+        """Fill missing inputs without replacing the INCAR functional."""
+        if calc.string_params["gga"] is None:
+            calc.set(gga="PE")
+        if calc.input_params["pp"] is None:
+            calc.set(pp="PBE")
+        if calc.int_params["lorbit"] is None:
+            calc.set(lorbit=10)
+        calc.set(gamma=True)
 
     @staticmethod
     def _can_read_incar(incar, is_remote: bool) -> bool:
