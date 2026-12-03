@@ -9,7 +9,7 @@ from gdpx.providers.capabilities import CapabilityKind
 from gdpx.providers.configuration import RuntimeConfig, resolve_executor_parameters
 from gdpx.providers.errors import MaterializationError, MissingCapabilityError
 from gdpx.providers.specs import Materialization, thaw
-from gdpx.providers.targets import AseCalculatorMaterialization
+from gdpx.providers.targets import AseCalculatorMaterialization, LammpsModifier, LammpsPotentialMaterialization
 
 from .runtime import Runtime
 
@@ -129,6 +129,11 @@ class RuntimeResolver:
     def _apply_modifiers(materialization, target, modifiers):
         if not modifiers:
             return materialization
+        if target == "lammps.potential" and isinstance(materialization, LammpsPotentialMaterialization):
+            if all(isinstance(modifier, LammpsModifier) for modifier in modifiers):
+                return replace(materialization, modifiers=(*materialization.modifiers, *modifiers))
+        if target == "ase.calculator" and any(isinstance(modifier, LammpsModifier) for modifier in modifiers):
+            raise MaterializationError("LAMMPS modifiers require a LAMMPS executor, not an ASE executor.")
         if target != "ase.calculator" or not isinstance(materialization, AseCalculatorMaterialization):
             raise MaterializationError(
                 f"Modifiers are not supported by materialization target {target!r}; "

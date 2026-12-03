@@ -153,6 +153,7 @@ class Lammps(FileIOCalculator):
         mass="* 1.0",
         halt="",
         extra_fix=[],
+        potential_modifiers=(),
         plumed=None,
         num_replicas=1,
     )
@@ -428,6 +429,10 @@ class Lammps(FileIOCalculator):
 
     def _write_fixes_section(self, atoms):
         lines = []
+        for i, modifier in enumerate(self.potential_modifiers):
+            lines.extend(modifier.get_lammps_commands(
+                atoms, fix_id=f"gdpx_modifier_{i}", units=self.units, constraint=self.constraint,
+            ))
         for i, fix_info in enumerate(self.extra_fix):
             if isinstance(fix_info, str):
                 lines.append("{:<24s}  {:<24s}  {:<s}".format("fix", f"extra{i}", fix_info))

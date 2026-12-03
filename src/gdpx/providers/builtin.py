@@ -34,6 +34,7 @@ def register_builtin_providers(manager) -> None:
     from .reax import REAX_PROVIDER
     from .tace import TACE_PROVIDER
     from .xtb import XTB_PROVIDER
+    from .wall import WALL_PROVIDER
 
     providers = (
         NATIVE_PROVIDER,
@@ -45,7 +46,7 @@ def register_builtin_providers(manager) -> None:
         MACE_PROVIDER, MATTERSIM_PROVIDER, NEQUIP_PROVIDER, ALLEGRO_PROVIDER,
         NNP_PROVIDER, PLUMED_PROVIDER, PROPHET_PROVIDER, BEANN_PROVIDER, REANN_PROVIDER,
         REAX_PROVIDER, TACE_PROVIDER, XTB_PROVIDER, JAX_PROVIDER,
-        REPLICA_PROVIDER,
+        REPLICA_PROVIDER, WALL_PROVIDER,
     )
     for provider in providers:
         manager.register(provider, replace=True)

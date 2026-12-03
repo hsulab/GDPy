@@ -30,6 +30,7 @@ class LammpsExecutorFactory:
         ignore_convergence = params.pop("ignore_convergence", False)
         random_seed = params.pop("random_seed", None)
         calculator = materialization.calculator
+        calculator.set(potential_modifiers=tuple(materialization.modifiers))
         return LmpDriver(
             calculator,
             params,
