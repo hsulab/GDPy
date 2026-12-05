@@ -87,5 +87,7 @@ Remove output files before selection if necessary.
 
 See {doc}`methods` for property and descriptor selectors.
 
+See {doc}`position` for atom-group position filters with periodic wrapping.
+
 See {doc}`cartesian_rmse` for per-trajectory Cartesian displacement sampling and
 reading compute or exploration caches.
