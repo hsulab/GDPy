@@ -26,6 +26,10 @@ from .property import PropertySelector
 
 REGISTER.register("property")(PropertySelector)
 
+from .position import PositionSelector
+
+REGISTER.register("position")(PositionSelector)
+
 from .random import RandomSelector
 
 REGISTER.register("random")(RandomSelector)
