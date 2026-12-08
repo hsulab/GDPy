@@ -44,6 +44,68 @@ executor:
       steps: 100
 ```
 
+### Initial magnetic moments
+
+For the native `vasp` executor, `potential.parameters.magmom_init` accepts a
+mapping, a per-atom numeric list, or a string of ordered atom-group assignments.
+The recommended mapping form uses standard `group_expression` selectors as keys:
+
+```yaml
+potential:
+  provider: vasp
+  backend: vasp
+  parameters:
+    ispin: 2
+    nupdown: 4
+    magmom_init:
+      "symbol Co": 2
+      "symbol Ti and id 132 163 183 191": -1
+```
+
+This initializes Co at +2 mu_B, the four selected atoms at -1 mu_B, and all
+other atoms at zero. Entries apply in YAML order; the last matching entry wins.
+Unmatched groups leave current values unchanged. Group-expression mappings
+default to zero and need no separate assignment syntax.
+
+Selectors use the existing group syntax, including `symbol Co`, `id 1:4`,
+`index 0 3`, `tag 1`, `ztop 16`, and combinations such as
+`symbol Ti and id 132 163 183 191`. **`id` is one-based; `index` is zero-based.**
+Indices refer to the supplied structure before ASE's species sorting. Values
+must be finite scalar numbers in mu_B; arbitrary Python expressions and
+noncollinear vectors are not supported. A species shorthand such as `Co: 2`
+can also be mixed with expression keys and is interpreted as `"symbol Co": 2`.
+
+For a four-atom input ordered Ti, Co, O, Ti, the numeric-list form is:
+
+```yaml
+magmom_init: [0, 2, 0, -1]
+```
+
+The list must contain exactly one finite scalar number per input atom, before
+ASE's species sorting. Numeric strings, booleans, and nested vectors are rejected.
+The existing ASE option `magmom: [...]` also remains supported; when both are
+specified, `magmom_init` takes precedence on a fresh native VASP run.
+
+For backward compatibility, a mapping containing **only bare chemical symbols**,
+such as `magmom_init: {Co: 2.0, Ti: 0.0, O: 0.0}`, retains its historical default
+of +1 mu_B for unspecified species. Use `"symbol Co": 2` rather than `Co: 2`
+when you want unspecified atoms to default to zero.
+
+The earlier string format remains supported:
+
+```yaml
+magmom_init: "default = 0; symbol Co = 2; id 132 163 183 191 = -1"
+```
+
+Each string rule is `selector = moment`, separated by semicolons, and later
+rules override earlier ones. `default` selects every atom; without that rule,
+string expressions start from zero.
+
+`magmom_init` overrides a scalar `magmom`/INCAR MAGMOM on a fresh native VASP run.
+It initializes moments, rather than constraining their converged values, and
+does not reset moments when continuing an electronic checkpoint. `NUPDOWN`,
+when specified separately, fixes the total spin imbalance only.
+
 ### Electronic restart output
 
 Use the backend-neutral output option to save wavefunctions for continuation:
