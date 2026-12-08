@@ -16,6 +16,7 @@ from .backend import read_oszicar, read_outcar_scf, read_report, write_vasp
 from .restart import graceful_stop, restore_electronic_checkpoint, validate_graceful_stop
 from .backend.inputs import SHARED_INPUTS, detach_input_links, prepare_restart_inputs, share_checkpoint_inputs
 from .checkpoint import begin_electronic_checkpoint, finalize_electronic_checkpoint
+from .magnetism import resolve_magmom_init
 from gdpx.data.extatoms import ScfErrAtoms
 from gdpx.utils.archive import open_archive
 from gdpx.utils.cmdrun import run_ase_calculator
@@ -537,8 +538,7 @@ class VaspDriver(BaseDriver):
             # FIXME: spin-polarised for noncollinear?
             if hasattr(self.calc, "magmom_settings") and self.calc.magmom_settings is not None:
                 # the order will be taken care by ase vasp
-                chemical_symbols = atoms.get_chemical_symbols()
-                magmoms = [self.calc.magmom_settings.get(sym, 1.0) for sym in chemical_symbols]
+                magmoms = resolve_magmom_init(atoms, self.calc.magmom_settings)
                 self.calc.set(magmom=magmoms)
 
             # parse constraint

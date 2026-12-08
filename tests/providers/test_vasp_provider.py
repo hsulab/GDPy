@@ -69,7 +69,16 @@ def test_remote_vasp_defers_missing_incar(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("remote", [False, True])
-def test_vasp_writes_species_hubbard_u_and_magnetic_initialization(monkeypatch, tmp_path, remote):
+@pytest.mark.parametrize(
+    "magmom_init, expected",
+    [
+        ({"Co": 2.0, "Ti": 0.0, "O": 0.0}, [0.0, 0.0, 2.0, 0.0]),
+        ([0, 2, 0, -1], [0.0, -1.0, 2.0, 0.0]),
+        ({"symbol Co": 2, "symbol Ti and id 4": -1}, [0.0, -1.0, 2.0, 0.0]),
+        ("default = 0; symbol Co = 2; symbol Ti and id 4 = -1", [0.0, -1.0, 2.0, 0.0]),
+    ],
+)
+def test_vasp_writes_species_hubbard_u_and_magnetic_initialization(monkeypatch, tmp_path, remote, magmom_init, expected):
     from gdpx.providers.vasp.driver import VaspDriver
 
     # Start from an INCAR with no U or MAGMOM overrides, as with INCAR_LABEL.
@@ -87,7 +96,7 @@ def test_vasp_writes_species_hubbard_u_and_magnetic_initialization(monkeypatch, 
             "pp_path": str(tmp_path),
             "vdw_path": str(tmp_path),
             "dft_plus_u": {"Ti": {"L": 2, "U": 3.5, "J": 0.0}},
-            "magmom_init": {"Co": 2.0, "Ti": 0.0, "O": 0.0},
+            "magmom_init": magmom_init,
         }
     )
     atoms = Atoms(
@@ -122,5 +131,5 @@ def test_vasp_writes_species_hubbard_u_and_magnetic_initialization(monkeypatch, 
     assert written.list_int_params["ldaul"] == [2, -1, -1]
     assert written.list_float_params["ldauu"] == [3.5, 0.0, 0.0]
     assert written.list_float_params["ldauj"] == [0.0, 0.0, 0.0]
-    assert written.list_float_params["magmom"] == [0.0, 0.0, 2.0, 0.0]
+    assert written.list_float_params["magmom"] == expected
     assert written.int_params["nsw"] == 0
