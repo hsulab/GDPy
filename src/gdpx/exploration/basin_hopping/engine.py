@@ -170,7 +170,7 @@ class BasinHopping(PopulationBasedExploration):
         for operator, use_fragments in zip(self.operators, grouping):
             operator.search_space = self.population_config.search_space
             operator.use_fragments = use_fragments
-            if not operator.use_fragments and operator.name not in {"rattle", "move", "bounce"}:
+            if not operator.use_fragments and operator.name not in {"multi_move", "multi_swap", "move", "bounce"}:
                 raise ValueError(f"BH operator {operator.name!r} does not support search_unit_kind=atom.")
             if not operator.use_fragments:
                 from ase.data import atomic_numbers

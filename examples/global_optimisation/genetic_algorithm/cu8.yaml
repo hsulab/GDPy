@@ -29,7 +29,7 @@ strategy:
     crossover:
       method: cut_and_splice
     mutation:
-      method: rattle
+      method: multi_move
   reproduction:
     size: 2
     mutation_probability: 0.5

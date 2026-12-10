@@ -9,7 +9,7 @@ from ase.calculators.singlepoint import SinglePointCalculator
 from gdpx.exploration.population.search_space import SearchSpace, membership, transfer_membership
 from gdpx.exploration.population.comparators import create_population_comparator
 from gdpx.exploration.population.operators import bind_genetic_group
-from gdpx.exploration.genetic_algorithm.mutation.rattle import RattleMutation
+from gdpx.exploration.genetic_algorithm.mutation.multi_move import MultiMoveMutation
 from gdpx.structures.groups import evaluate_group_expression
 
 
@@ -113,7 +113,7 @@ def test_ga_mutation_respects_group_and_preserves_tags(group, changed):
     parent = atoms()
     parent.info['confid'] = 1
     before = parent.copy()
-    op = RattleMutation({(29, 29): .1}, rattle_strength=.1, rattle_prop=1, rng=np.random.default_rng(1))
+    op = MultiMoveMutation( max_disp=.1, fraction=1, rng=np.random.default_rng(1))
     bind_genetic_group(op, policy, group)
     child, _ = op.get_new_individual([parent])
     assert child is not None
@@ -126,12 +126,12 @@ def test_ga_mutation_respects_group_and_preserves_tags(group, changed):
 
 @pytest.mark.parametrize('group,changed', [(None, [2]), ('active or buffer', [1, 2])])
 def test_bh_rattle_respects_group_and_rollback(group, changed):
-    from gdpx.sampling.moves import RattleOperator
+    from gdpx.sampling.moves import MultiMoveOperator
     policy = SearchSpace({'buffer': 'index 1'})
     policy.bind_runtime(runtime('index 0'))
     parent = atoms()
     before = parent.copy()
-    op = RattleOperator(particles=['Cu'], rattle_strength=.1, rattle_prop=1,
+    op = MultiMoveOperator(particles=['Cu'], max_disp=.1, fraction=1,
                         group=group, restraints=[])
     op.search_space = policy
     proposal = op.propose(parent, np.random.default_rng(2))
@@ -281,11 +281,11 @@ def test_environment_is_readable_but_not_directly_movable(group):
 
 
 def test_bh_explicit_broad_group_preserves_unfrozen_environment():
-    from gdpx.sampling.moves import RattleOperator
+    from gdpx.sampling.moves import MultiMoveOperator
     policy = SearchSpace({'buffer': 'index 1'})
     frame = atoms()
     before = frame.positions.copy()
-    op = RattleOperator(particles=['Cu'], rattle_prop=1., group='index 0 1 2',
+    op = MultiMoveOperator(particles=['Cu'], fraction=1., group='index 0 1 2',
                         restraints=[])
     op.search_space = policy
     proposal = op.propose(frame, np.random.default_rng(9))

@@ -322,8 +322,8 @@ def test_export_committed_history_after_finalization(tmp_path, energy, expected_
 
 def test_bh_rattle_batches_and_restart(tmp_path):
     def rattle():
-        return parse_operators([dict(method='rattle', particles=['Cu'], rattle_prop=1.,
-                                     rattle_strength=.05, restraints=[])])[0]
+        return parse_operators([dict(method='multi_move', particles=['Cu'], fraction=1.,
+                                     max_disp=.05, restraints=[])])[0]
     baseline_rng = np.random.default_rng(9)
     expected = run(tmp_path / 'baseline/rounds', Worker(), rng=baseline_rng, ops=rattle())
     assert run(tmp_path / 'restart/rounds', Worker(pending=True), ops=rattle()).status is EvaluationStatus.PENDING

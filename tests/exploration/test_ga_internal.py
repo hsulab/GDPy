@@ -7,7 +7,7 @@ from gdpx.exploration.genetic_algorithm.crossover import (
     PeriodicCutAndSpliceCrossover,
 )
 from gdpx.exploration.genetic_algorithm.mutation.group_rattle import GroupRattleMutation
-from gdpx.exploration.genetic_algorithm.mutation.rattle import RattleMutation
+from gdpx.exploration.genetic_algorithm.mutation.multi_move import MultiMoveMutation
 from gdpx.exploration.genetic_algorithm.operators import (
     CROSSOVERS,
     MUTATIONS,
@@ -38,23 +38,22 @@ def test_rattle_uses_generator_and_preserves_valid_geometry():
     parent = Atoms("Cu2", positions=[[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]], tags=[1, 2])
     parent.info = {"confid": 1, "data": {}, "key_value_pairs": {}}
     minimum_distances = closest_distances_generator([29], 0.7)
-    mutation = RattleMutation(
-        minimum_distances,
-        rattle_strength=0.2,
-        rattle_prop=1.0,
+    mutation = MultiMoveMutation(
+        max_disp=0.2,
+        fraction=1.0,
         rng=np.random.default_rng(4),
     )
 
     child, description = mutation.get_new_individual([parent])
 
     assert child is not None
-    assert description == "mutation: rattle"
+    assert description == "mutation: multi_move"
     assert not atoms_too_close(child, minimum_distances)
     assert not np.allclose(child.positions, parent.positions)
 
 
 def test_rattle_names_are_unambiguous():
-    assert MUTATIONS["rattle"] is RattleMutation
+    assert MUTATIONS["multi_move"] is MultiMoveMutation
     assert MUTATIONS["group_rattle"] is GroupRattleMutation
     assert "rattle_buffer" not in MUTATIONS
 

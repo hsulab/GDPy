@@ -28,9 +28,9 @@ strategy:
     generation: 1
   operators:
     mutation:
-      method: swap
+      method: multi_swap
       particles: [Cu, Ni]
-      swap_ratio: 0.2
+      fraction: 0.2
   reproduction:
     size: 0
   mutation:

@@ -11,10 +11,11 @@ from gdpx.sampling.moves import (
     CavityExchangeOperator,
     ExchangeOperator,
     MoveOperator,
-    RattleOperator,
+    MultiMoveOperator,
     ReactOperator,
     RotateOperator,
     SwapOperator,
+    MultiSwapOperator,
     SwapTypeOperator,
 )
 
@@ -31,7 +32,7 @@ def select_operator(operators: list, probs: list[float], rng: np.random.Generato
 def parse_operators(op_params: list[dict], connectivity=None):
     """Parse parameters for various operators.
 
-    Includes single-particle moves, collective rattles, swaps, and exchanges.
+    Includes single-particle and multi-particle moves, swaps, and exchanges.
 
     """
     operators, probs = [], []
@@ -46,8 +47,8 @@ def parse_operators(op_params: list[dict], connectivity=None):
         prob = param.get("probability", 1.0)
         if name == "move":
             op = MoveOperator(**param)
-        elif name == "rattle":
-            op = RattleOperator(**param)
+        elif name == "multi_move":
+            op = MultiMoveOperator(**param)
         elif name == "rotate":
             op = RotateOperator(**param)
         elif name == "bond_break":
@@ -58,6 +59,10 @@ def parse_operators(op_params: list[dict], connectivity=None):
             raise ValueError("bond_change has been replaced by bond_break and bond_form; start a fresh BH run.")
         elif name == "bounce":
             op = BounceOperator(**param)
+        elif name == "multi_swap":
+            op = MultiSwapOperator(**param)
+        elif name == "rattle":
+            raise ValueError("rattle was renamed to multi_move; use max_disp and fraction.")
         elif name == "swap":
             op = SwapOperator(**param)
         elif name == "swap_type":

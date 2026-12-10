@@ -7,7 +7,7 @@ from gdpx.sampling.geometry import prepare_operators, infer_unique_atomic_number
 from gdpx.exploration.population.search_space import SearchSpace
 
 
-@pytest.mark.parametrize('method,extra', [('rattle', {'rattle_prop': 1.}),
+@pytest.mark.parametrize('method,extra', [('multi_move', {'fraction': 1.}),
     ('move', {}), ('rotate', {}), ('bounce', {'direction': '+z'})])
 @pytest.mark.parametrize('group', [None, 'buffer', 'active or buffer'])
 def test_omitted_particles_matches_all_species_and_preserves_scope(method, extra, group):
@@ -45,7 +45,7 @@ def test_bh_accepts_omitted_species_with_either_search_kind(kind):
     config = yaml.safe_load((Path(__file__).resolve().parents[2] /
         'examples/global_optimisation/basin_hopping/cu8.yaml').read_text())
     config['system']['search_units'] = {'kind': kind}
-    config['strategy']['operators'] = [{'method': 'rattle'}]
+    config['strategy']['operators'] = [{'method': 'multi_move'}]
     engine = create_exploration(config)
     assert engine.operators[0].particles is None
     assert engine.operators[0].use_fragments == (kind == 'molecule')

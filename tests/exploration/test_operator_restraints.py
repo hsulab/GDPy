@@ -14,9 +14,9 @@ GEO = [dict(name='geometric', covalent_ratio=[.8, 2.], allow_isolated=True)]
 def test_explicit_restraints_and_collision_failure_roll_back():
     a = Atoms('HH', positions=[[0,0,0],[.1,0,0]], tags=[1,2], cell=[10]*3)
     for restraints, valid in [([],True),(GEO,False)]:
-        op = parse_operators([dict(method='rattle',particles=['H'],rattle_strength=1e-8,rattle_prop=1.,restraints=restraints)])[0][0]
+        op = parse_operators([dict(method='multi_move',particles=['H'],max_disp=1e-8,fraction=1.,restraints=restraints)])[0][0]
         # Move slightly so this is an affected-particle check.
-        op.rattle_strength = 1e-8
+        op.max_disp = 1e-8
         before = a.positions.copy()
         proposal = op.propose(a,np.random.default_rng(1))
         assert proposal.valid == valid
@@ -42,11 +42,11 @@ def test_invalid_restraint_schema(value):
 
 def test_standard_mc_rejects_restraints_biased_mc_allows_them():
     setup={'ensemble':{'method':'nvt','temperature':300}}
-    ops=[dict(method='rattle',restraints=GEO)]
+    ops=[dict(method='multi_move',restraints=GEO)]
     with pytest.raises(ValueError,match='empty restraints'):
         resolve_monte_carlo_system(setup,ops)
     resolve_monte_carlo_system(setup,ops,'biased_monte_carlo')
-    resolve_monte_carlo_system(setup,[dict(method='rattle',restraints=[])])
+    resolve_monte_carlo_system(setup,[dict(method='multi_move',restraints=[])])
 
 
 def test_connectivity_inheritance_and_pair_override_are_independent():
@@ -74,7 +74,7 @@ def test_graph_edges_do_not_depend_on_geometry_ratio():
 def test_ga_has_no_implicit_builder_geometry_filter(restraints,valid):
     a=Atoms('Cu2',positions=[[0,0,0],[.1,0,0]],tags=[1,2],cell=[20]*3)
     a.info['confid']=1
-    op=instantiate_a_genetic_operator('mutation',dict(method='rattle',rattle_strength=1e-8,rattle_prop=1.,restraints=restraints),dict(blmin={(29,29):100.}))
+    op=instantiate_a_genetic_operator('mutation',dict(method='multi_move',max_disp=1e-8,fraction=1.,restraints=restraints),dict(blmin={(29,29):100.}))
     child,_=op.get_new_individual([a])
     assert (child is not None)==valid
 
@@ -82,7 +82,7 @@ def test_ga_has_no_implicit_builder_geometry_filter(restraints,valid):
 @pytest.mark.parametrize('key,value',[('covalent_ratio',[.8,2.]),('allow_isolated',True),('skip_distance_check',True)])
 def test_removed_geometry_arguments(key,value):
     with pytest.raises(ValueError,match='restraints'):
-        parse_operators([dict(method='rattle',**{key:value})])
+        parse_operators([dict(method='multi_move',**{key:value})])
 
 
 @pytest.mark.parametrize('method', ['cluster_rattle', 'cluster_rotation'])
@@ -103,7 +103,7 @@ def test_resumption_rejects_changed_rattle_restraints(tmp_path):
     from test_bond_change_bh import water, Worker
     from gdpx.exploration.basin_hopping.chain import run_hopping_rounds
     def execute(restraints):
-        ops=parse_operators([dict(method='rattle',particles=['H2O'],restraints=restraints)])[0]
+        ops=parse_operators([dict(method='multi_move',particles=['H2O'],restraints=restraints)])[0]
         return run_hopping_rounds([water()],Worker(pending=True),ops,[1.],1,np.random.default_rng(9),tmp_path)
     execute([])
     with pytest.raises(ValueError,match='proposal restraints/connectivity'):
@@ -115,7 +115,7 @@ def test_ga_restraints_check_selected_scope_against_environ():
     parent=Atoms('Cu3',positions=[[1,1,1],[12,1,1],[3.5,1,1]],tags=[1,2,0],cell=[30]*3)
     parent.info['confid']=1
     policy=SearchSpace({'active':'index 0','buffer':'index 1'})
-    op=instantiate_a_genetic_operator('mutation',dict(method='rattle',rattle_strength=.001,rattle_prop=1.,
+    op=instantiate_a_genetic_operator('mutation',dict(method='multi_move',max_disp=.001,fraction=1.,
         restraints=[dict(name='geometric',allow_isolated=False)]),
         dict(blmin={(29,29):100.},search_space=policy))
     child,_=op.get_new_individual([parent])
@@ -126,7 +126,7 @@ def test_ga_restraints_check_selected_scope_against_environ():
 @pytest.mark.parametrize('kind', ['bh', 'ga', 'biased_monte_carlo', 'monte_carlo'])
 @pytest.mark.parametrize('explicit_empty', [False, True])
 def test_method_restraint_defaults_and_empty_override(kind, explicit_empty):
-    config = dict(method='rattle', rattle_strength=1e-8, rattle_prop=1.)
+    config = dict(method='multi_move', max_disp=1e-8, fraction=1.)
     if explicit_empty:
         config['restraints'] = []
     original = copy.deepcopy(config)

@@ -17,7 +17,7 @@ def test_original_parents_survive_mutation_and_relaxation(tmp_path):
     db.write(atoms, confid=3, relaxed=0, generation=1,
              origin='ClusterCutAndSpliceCrossover', data={'parents': [1, 2]})
     db.write(atoms, confid=3, relaxed=0, mutation=1,
-             origin='RattleMutation', data={'parents': [3]})
+             origin='MultiMoveMutation', data={'parents': [3]})
     for _ in range(2):
         db.write(atoms, confid=3, relaxed=1, generation=1, target=-3., extinct=1)
     db.write(Atoms(), confid=3, queued=1, relaxed=0)

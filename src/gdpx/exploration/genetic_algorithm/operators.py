@@ -10,10 +10,10 @@ from .mutation.cluster_rotation import ClusterRotationMutation
 from .mutation.exchange import ExchangeMutation
 from .mutation.group_rattle import GroupRattleMutation
 from .mutation.mirror import MirrorMutation
-from .mutation.rattle import RattleMutation
+from .mutation.multi_move import MultiMoveMutation
 from .mutation.soft import SoftMutation
 from .mutation.strain import StrainMutation
-from .mutation.swap import SwapMutation
+from .mutation.multi_swap import MultiSwapMutation
 
 CROSSOVERS: dict[str, Any] = dict(
     cut_and_splice=PeriodicCutAndSpliceCrossover,
@@ -22,7 +22,7 @@ CROSSOVERS: dict[str, Any] = dict(
 MUTATIONS: dict[str, Any] = dict(
     # GDPy implementations of ASE-GA-compatible mutations
     mirror=MirrorMutation,
-    rattle=RattleMutation,
+    multi_move=MultiMoveMutation,
     soft=SoftMutation,
     strain=StrainMutation,
     # Custom mutations
@@ -31,7 +31,7 @@ MUTATIONS: dict[str, Any] = dict(
     cluster_rotation=ClusterRotationMutation,
     exchange=ExchangeMutation,
     group_rattle=GroupRattleMutation,
-    swap=SwapMutation,
+    multi_swap=MultiSwapMutation,
 )
 
 GENETIC_OPERATORS: dict[str, dict[str, Any]] = dict(
@@ -80,6 +80,9 @@ def instantiate_a_genetic_operator(
     search_space = specific_params.get("search_space")
     group = op_params.pop("group", None) if search_space is not None else None
     method = op_params.pop("method", None)
+    if category == "mutation" and method in {"rattle", "swap"}:
+        replacement = {"rattle": "multi_move", "swap": "multi_swap"}[method]
+        raise ValueError(f"Mutation {method!r} was renamed to {replacement!r}; use fraction and max_disp where applicable.")
     if category == "mutation" and method == "rattle_buffer":
         raise ValueError("Mutation 'rattle_buffer' was renamed to 'group_rattle'.")
     if category == "crossover" and method in {

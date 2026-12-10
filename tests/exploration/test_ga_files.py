@@ -14,7 +14,7 @@ def test_history_preserves_production_steps_and_rebuilds_without_duplicates(tmp_
                         origin='Pairing', description='1 1', data={'parents': [1, 1]})
     # Intermediate mutation rows need not repeat the generation or parent metadata.
     db.connection.write(atoms, relaxed=0, confid=2, mutation=1,
-                        origin='RattleMutation', description='rattle')
+                        origin='MultiMoveMutation', description='multi_move')
     db.connection.write(atoms, relaxed=0, confid=3, generation=1, mutation=1,
                         origin='MutationCandidateUnrelaxed', data={'parents': [1]})
     db.connection.write(atoms, relaxed=0, confid=4, generation=1,
@@ -30,7 +30,7 @@ def test_history_preserves_production_steps_and_rebuilds_without_duplicates(tmp_
     assert history.count(' - INFO: ') == 4
     assert 'operation=reproduction parents=[1, 1]' in history
     assert 'operation=mutation parents=[1, 1]' in history
-    assert 'description="rattle"' in history
+    assert 'description="multi_move"' in history
     assert 'operation=mutation parents=[1]' in history
     assert 'operation=random parents=[] origin=CompletionBuilder:random builder=random' in history
     assert 'InitialBuilder' not in history

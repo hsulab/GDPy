@@ -5,7 +5,7 @@ from ase.calculators.singlepoint import SinglePointCalculator
 
 from gdpx.exploration.population.comparators import create_population_comparator
 from gdpx.exploration.genetic_algorithm.crossover import PeriodicCutAndSpliceCrossover
-from gdpx.exploration.genetic_algorithm.mutation.rattle import RattleMutation
+from gdpx.exploration.genetic_algorithm.mutation.multi_move import MultiMoveMutation
 from gdpx.exploration.genetic_algorithm.mutation.mirror import MirrorMutation
 from gdpx.structures.geometry.ga import closest_distances_generator
 
@@ -84,11 +84,11 @@ def test_crossover_uses_tags_not_array_tail(use_tags):
     np.testing.assert_array_equal(first.positions, original)
 
 
-@pytest.mark.parametrize('mutation_type', [RattleMutation, MirrorMutation])
+@pytest.mark.parametrize('mutation_type', [MultiMoveMutation, MirrorMutation])
 def test_mutations_select_nonzero_tags_without_engine_counts(mutation_type):
     parent = candidate()
-    mutation = mutation_type(blmin=closest_distances_generator(parent.numbers, 0.3),
-                             rng=np.random.default_rng(42))
+    kwargs = dict(blmin=closest_distances_generator(parent.numbers, 0.3)) if mutation_type is MirrorMutation else {}
+    mutation = mutation_type(rng=np.random.default_rng(42), **kwargs)
     child = mutation.mutate(parent)
     assert child is not None
     assert sorted(child.get_tags()) == [0, 0, 1, 2]

@@ -230,8 +230,8 @@ def test_changing_operator_kind_requires_a_fresh_checkpoint(tmp_path):
 @pytest.mark.parametrize("rebuild", [False, True])
 @pytest.mark.parametrize("energy,accepted", [(0., True), (100., False)])
 def test_rattle_only_rebuilds_relaxed_fragments_when_enabled(tmp_path, rebuild, energy, accepted):
-    ops, probabilities = parse_operators([dict(method="rattle", particles=["H2O"],
-        rattle_strength=0.01, rattle_prop=1., restraints=[])])
+    ops, probabilities = parse_operators([dict(method="multi_move", particles=["H2O"],
+        max_disp=0.01, fraction=1., restraints=[])])
     result = run_hopping_rounds([water()], Worker(energy, relax="split"), ops, probabilities, 1,
         np.random.default_rng(9), tmp_path, fragment_detection={"enabled": rebuild})
     trial = list(ase.db.connect(tmp_path / "history.db").select())[-1]
@@ -243,8 +243,8 @@ def test_rattle_only_rebuilds_relaxed_fragments_when_enabled(tmp_path, rebuild, 
 
 
 def test_rattle_rebuild_pending_resume_and_setting_change(tmp_path):
-    ops, probabilities = parse_operators([dict(method="rattle", particles=["H2O", "HO", "H"],
-        rattle_strength=0.01, rattle_prop=1., restraints=[])])
+    ops, probabilities = parse_operators([dict(method="multi_move", particles=["H2O", "HO", "H"],
+        max_disp=0.01, fraction=1., restraints=[])])
     def execute(path, pending=False, rebuild=True):
         return run_hopping_rounds([water()], Worker(pending=pending, relax="split"),
             ops, probabilities, 2, np.random.default_rng(9), path, fragment_detection={"enabled": rebuild})
@@ -263,8 +263,8 @@ def test_rattle_rebuild_pending_resume_and_setting_change(tmp_path):
     ({"bond_ratio": 2.7, "bond_cutoffs": {"O-H": 1.25}}, True),
 ])
 def test_detection_cutoffs_control_relaxed_tags_and_checkpoint(tmp_path, settings, split):
-    ops, probabilities = parse_operators([dict(method="rattle", particles=["H2O"],
-        rattle_strength=0.01, rattle_prop=1., restraints=[])])
+    ops, probabilities = parse_operators([dict(method="multi_move", particles=["H2O"],
+        max_disp=0.01, fraction=1., restraints=[])])
     detection = dict(enabled=True, **settings)
     def execute(detection, pending=False):
         return run_hopping_rounds([water()], Worker(pending=pending, relax="split"),
@@ -315,8 +315,8 @@ def test_chain_start_does_not_rebuild_tags(tmp_path, monkeypatch):
         calls.append(True)
         return original(self, atoms)
     monkeypatch.setattr(FragmentPolicy, 'reconcile', counted)
-    ops, probs = parse_operators([dict(method='rattle', particles=['H2O'],
-        rattle_strength=0.01, rattle_prop=1., restraints=[])])
+    ops, probs = parse_operators([dict(method='multi_move', particles=['H2O'],
+        max_disp=0.01, fraction=1., restraints=[])])
     result = run_hopping_rounds([water()], Worker(relax='split'), ops, probs, 1,
         np.random.default_rng(9), tmp_path, fragment_detection={'enabled': True})
     assert len(calls) == 1  # Only the evaluated trial, never the chain start.

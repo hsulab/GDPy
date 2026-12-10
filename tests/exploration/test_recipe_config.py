@@ -449,7 +449,7 @@ def test_ga_fragment_policy_configures_and_rejects_operators():
     ):
         with pytest.raises(ValueError, match=replacement):
             engine._reject_population_owned_operator_keys(
-                {"method": "rattle", key: value}, "operators.mobile.mutation[0]"
+                {"method": "multi_move", key: value}, "operators.mobile.mutation[0]"
             )
 
 

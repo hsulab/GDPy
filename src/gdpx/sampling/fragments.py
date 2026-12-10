@@ -28,6 +28,6 @@ def fragment_policy_for(operators, fragment_detection=None):
     detection = normalise_fragment_detection(fragment_detection)
     if not detection['enabled']:
         return None
-    if any(op.name not in BOND_OPERATORS | {"rotate", "move", "rattle", "bounce"} for op in operators):
+    if any(op.name not in BOND_OPERATORS | {"rotate", "move", "multi_move", "multi_swap", "swap", "bounce"} for op in operators):
         raise ValueError("Fragment reconciliation requires atom-order-preserving geometry operators.")
     return FragmentPolicy(**{k: v for k, v in detection.items() if k != "enabled"})

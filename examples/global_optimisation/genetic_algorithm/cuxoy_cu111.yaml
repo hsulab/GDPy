@@ -49,7 +49,7 @@ strategy:
             - [5.11238203, 0.0, 0.0]
             - [0.0, 4.42745271, 0.0]
             - [0.0, 0.0, 4.5]
-      - method: rattle
+      - method: multi_move
         probability: 0.3
   reproduction:
     size: 0

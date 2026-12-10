@@ -89,7 +89,7 @@ def test_water_cluster_example_and_small_mattersim_runtime():
     assert config["strategy"]["operators"]["crossover"]["method"] == (
         "cut_and_splice"
     )
-    assert config["strategy"]["operators"]["mutation"]["method"] == "rattle"
+    assert config["strategy"]["operators"]["mutation"]["method"] == "multi_move"
     runtime_path = Path(__file__).parents[2] / "examples/global_optimisation/runtimes/mattersim.yaml"
     runtime = yaml.safe_load(runtime_path.read_text())
     assert runtime["potential"] == {

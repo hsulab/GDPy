@@ -193,9 +193,9 @@ def test_bh_old_chain_length_has_actionable_migration(location):
 def test_bh_grouping_controls_rattle_without_overwriting_tags(use_fragments):
     parameters = config("basin_hopping")
     parameters["system"]["use_fragments"] = use_fragments
-    parameters["strategy"]["operators"] = [dict(method="rattle",
+    parameters["strategy"]["operators"] = [dict(method="multi_move",
         particles=["H2O"] if use_fragments else ["H"],
-        rattle_strength=0.2, rattle_prop=1., restraints=[])]
+        max_disp=0.2, fraction=1., restraints=[])]
     engine = engine_for(parameters)
     atoms = Atoms("OHHO", positions=[[5, 5, 5], [6, 5, 5], [5, 6, 5], [1, 1, 1]],
                   tags=[1, 1, 1, 0], cell=[20]*3, pbc=True)
@@ -247,10 +247,10 @@ def test_bh_operator_grouping_overrides_with_detection(default):
     parameters["system"]["use_fragments"] = default
     parameters["system"]["fragment_detection"] = {"enabled": True}
     parameters["strategy"]["operators"] = [
-        dict(method="rattle", particles=["H"], use_fragments=False,
-             rattle_prop=1., restraints=[]),
-        dict(method="rattle", particles=["H2O"], use_fragments=True,
-             rattle_prop=1., restraints=[]),
+        dict(method="multi_move", particles=["H"], use_fragments=False,
+             fraction=1., restraints=[]),
+        dict(method="multi_move", particles=["H2O"], use_fragments=True,
+             fraction=1., restraints=[]),
     ]
     original = copy.deepcopy(parameters)
     engine = engine_for(parameters)
@@ -289,8 +289,8 @@ def test_bh_operator_grouping_override_requires_boolean(value):
 
 def test_ga_parses_mixed_operator_overrides_without_mutating_input():
     engine = engine_for(config())
-    params = {"mutation": [dict(method="rattle", use_fragments=False),
-                           dict(method="rattle", use_fragments=True)]}
+    params = {"mutation": [dict(method="multi_move", use_fragments=False),
+                           dict(method="multi_move", use_fragments=True)]}
     original = copy.deepcopy(params)
     result = engine._parse_group_operators("mobile", params, {"blmin": {(29, 29): 1.0}})
     assert [op.use_tags for op in result["mutations"].oplist] == [False, True]
@@ -301,8 +301,8 @@ def test_nested_fragments_settings_and_canonical_roundtrip():
     parameters = config("basin_hopping")
     parameters["system"]["fragments"] = dict(use_fragments=True, rebuild=True,
         bond_ratio=1.4, bond_cutoffs={"O-H": 1.25})
-    parameters["strategy"]["operators"] = [dict(method="rattle", particles=["H"],
-        use_fragments=False, rattle_prop=1.)]
+    parameters["strategy"]["operators"] = [dict(method="multi_move", particles=["H"],
+        use_fragments=False, fraction=1.)]
     engine = engine_for(parameters)
     assert engine.population_config.use_fragments
     assert not engine.operators[0].use_fragments
@@ -365,12 +365,12 @@ def test_search_units_schema_and_mixed_overrides(kind):
     parameters["system"]["search_units"] = dict(kind=kind, connectivity=dict(rebuild=True,
         bond_scale=1.4, bond_overrides={"O-H": 1.25}))
     parameters["strategy"]["operators"] = [
-        dict(method="rattle", search_unit_kind="atom", particles=["H"],
-             rattle_prop=1., restraints=[]),
-        dict(method="rattle", search_unit_kind="molecule", particles=["H2O"],
-             rattle_prop=1., restraints=[]),
-        dict(method="rattle", particles=["H2O"] if kind == "molecule" else ["H"],
-             rattle_prop=1., restraints=[])]
+        dict(method="multi_move", search_unit_kind="atom", particles=["H"],
+             fraction=1., restraints=[]),
+        dict(method="multi_move", search_unit_kind="molecule", particles=["H2O"],
+             fraction=1., restraints=[]),
+        dict(method="multi_move", particles=["H2O"] if kind == "molecule" else ["H"],
+             fraction=1., restraints=[])]
     original = copy.deepcopy(parameters)
     engine = engine_for(parameters)
     assert engine.population_config.use_fragments == (kind == "molecule")
@@ -450,8 +450,8 @@ def test_ga_search_unit_kind_overrides():
     parameters = config()
     parameters["system"]["search_units"] = dict(kind="atom")
     engine = engine_for(parameters)
-    params = {"mutation": [dict(method="rattle", search_unit_kind="atom"),
-                           dict(method="rattle", search_unit_kind="molecule")]}
+    params = {"mutation": [dict(method="multi_move", search_unit_kind="atom"),
+                           dict(method="multi_move", search_unit_kind="molecule")]}
     original = copy.deepcopy(params)
     result = engine._parse_group_operators("mobile", params, {"blmin": {(29, 29): 1.0}})
     assert [op.use_tags for op in result["mutations"].oplist] == [False, True]

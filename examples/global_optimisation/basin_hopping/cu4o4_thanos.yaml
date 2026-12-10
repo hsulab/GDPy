@@ -33,11 +33,11 @@ system:
 strategy:
   method: basin_hopping
   operators:
-    - method: rattle
+    - method: multi_move
       particles: [Cu, O]
       temperature: 100000.0  # Deliberately high to exercise extinction after acceptance.
-      rattle_strength: 1.8  # Tuned with rattle_prop to trigger extinction in this short demo.
-      rattle_prop: 0.8
+      max_disp: 1.8  # Tuned with fraction to trigger extinction in this short demo.
+      fraction: 0.8
       restraints:
         - name: geometric
           covalent_ratio: [0.6, 2.0]

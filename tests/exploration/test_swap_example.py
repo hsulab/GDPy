@@ -5,7 +5,7 @@ import numpy as np
 import yaml
 
 from gdpx.exploration.factory import create_exploration
-from gdpx.exploration.genetic_algorithm.mutation.swap import SwapMutation
+from gdpx.exploration.genetic_algorithm.mutation.multi_swap import MultiSwapMutation
 
 
 EXAMPLE_PATH = (
@@ -33,9 +33,8 @@ def test_cu7ni6_example_generates_tagged_clusters_and_swaps_species():
         "key_value_pairs": {},
     }
     mutation_config = copy.deepcopy(engine.strategy_config["operators"]["mutation"])
-    assert mutation_config.pop("method") == "swap"
-    mutation = SwapMutation(
-        bond_distance_dict=engine.generator.get_bond_distance_dict(),
+    assert mutation_config.pop("method") == "multi_swap"
+    mutation = MultiSwapMutation(
         rng=np.random.default_rng(31),
         **mutation_config,
     )
@@ -43,7 +42,7 @@ def test_cu7ni6_example_generates_tagged_clusters_and_swaps_species():
     child, description = mutation.get_new_individual([parent])
 
     assert child is not None
-    assert description == "mutation: swap [1/10]"
+    assert description == "mutation: multi_swap 1_pairs"
     assert child.get_chemical_formula() == parent.get_chemical_formula()
     assert np.array_equal(child.get_tags(), parent.get_tags())
     assert not np.allclose(child.positions, parent.positions)

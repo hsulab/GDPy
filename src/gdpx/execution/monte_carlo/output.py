@@ -43,7 +43,7 @@ def report_setup(operators, probabilities, steps, seed, method="monte_carlo"):
             params = operator.as_dict()
             box.line(f"operator {index}: {operator.name} | probability: {probability:.6g}")
             box.line(f"particles: {params.get('particles', [])} | temperature [K]: {operator.temperature:g}")
-            for key, unit in (("chempots", "eV"), ("max_disp", "Å"), ("rattle_strength", "Å")):
+            for key, unit in (("chempots", "eV"), ("max_disp", "Å")):
                 if key in params:
                     box.line(f"{key} [{unit}]: {params[key]}")
             box.line("region: " + json.dumps(params["region"], sort_keys=True))
