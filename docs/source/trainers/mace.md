@@ -31,6 +31,9 @@ supported by MACE.
 - device: An explicit setting is preserved; otherwise detected as cpu or cuda. Set
   `device: cuda` when preparing jobs on a CPU login node for GPU execution.
 - Boolean values are passed through JSON, supporting both flags and typed booleans.
+- Converted XYZ datasets use `REF_energy`, `REF_forces`, and `REF_stress` by
+  default. Raw calculator forces are preserved without applying ASE constraints;
+  missing labels receive zero property weight. Custom label keys are supported.
 - Current `_stagetwo.model` and older `_swa.model` exports are both recognized.
 - Restart selects the highest epoch when several checkpoints are retained.
 
