@@ -17,6 +17,7 @@ from ..training import BasePotentialTrainer
 class MaceTrainer(BasePotentialTrainer):
 
     name = "mace"
+    requires_dataloader = True
     command = "mace_run_train"
     freeze_command = ""
 
@@ -33,22 +34,22 @@ class MaceTrainer(BasePotentialTrainer):
         train_epochs: int = 200,
         print_epochs: int = 5,
         directory=".",
-        command="python ./run_train.py",
-        freeze_command="python ./run_train.py",
+        command="mace_run_train",
+        freeze_command="",
         random_seed: int = None,
         *args,
         **kwargs,
     ) -> None:
         """"""
         super().__init__(
-            config,
-            type_list,
-            train_epochs,
-            print_epochs,
-            directory,
-            command,
-            freeze_command,
-            random_seed,
+            config=config,
+            type_list=type_list,
+            train_epochs=train_epochs,
+            print_epochs=print_epochs,
+            directory=directory,
+            command=command,
+            freeze_command=freeze_command,
+            random_seed=random_seed,
             *args,
             **kwargs,
         )
@@ -115,7 +116,7 @@ class MaceTrainer(BasePotentialTrainer):
         # - misc
         import torch
 
-        train_config["device"] = "cuda" if torch.cuda.is_available() else "cpu"
+        train_config.setdefault("device", "cuda" if torch.cuda.is_available() else "cpu")
 
         restart_latest = train_config.get("restart_latest", True)
         train_config["restart_latest"] = restart_latest
