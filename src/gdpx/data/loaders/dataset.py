@@ -342,6 +342,8 @@ class XyzDataloader(AbstractDataloader):
         dataset_params["dataset_path"] = str(self.directory.resolve())
         dataset_params["batchsize"] = self.batchsize
         dataset_params["train_ratio"] = self.train_ratio
+        dataset_params["random_seed"] = self.init_random_seed
+        dataset_params["prop_keys"] = self.prop_keys
 
         dataset_params = copy.deepcopy(dataset_params)
 
