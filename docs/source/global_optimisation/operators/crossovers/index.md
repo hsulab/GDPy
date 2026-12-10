@@ -18,7 +18,7 @@ retained from the first parent. No `n_top` setting is required or accepted.
 
 Without an explicit search space, active atoms have nonzero tags. Fragment
 identity remains controlled by the effective `search_unit_kind`: with `molecule`, a
-selection must include complete tagged fragments. The standard rattle and mirror
+selection must include complete tagged fragments. The standard multi_move and mirror
 mutations use the same group-selection policy.
 
 For isolated clusters, always set `system.periodic: true` and

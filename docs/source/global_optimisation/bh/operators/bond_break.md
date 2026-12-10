@@ -90,7 +90,7 @@ oriented `[stationary, moving]` pair, moved indices, distances and tag edits;
 `data.fragment_changes` records final connectivity.
 
 When rebuilding tags, mixtures require atom-order-preserving operators: `bond_break`, `bond_form`, `rotate`,
-`move`, `rattle` or `bounce`. Changing operator kind, arguments or geometry
+`move`, `multi_move` or `bounce`. Changing operator kind, arguments or geometry
 version requires a new search directory. The former `method: bond_change` and
 `moving_particles` argument are no longer supported.
 

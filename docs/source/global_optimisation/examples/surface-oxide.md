@@ -34,10 +34,10 @@ convergence rather than assuming the step limit reaches a minimum.
 Both inputs use a {doc}`genetic algorithm <../genetic-algorithm>` for 1 generation
 after initialization:
 
-- **Fixed composition:** 2 offspring using `cut_and_splice` crossover and `rattle` mutation.
+- **Fixed composition:** 2 offspring using `cut_and_splice` crossover and `multi_move` mutation.
   [Complete input](https://github.com/hsulab/GDPy/blob/dev/examples/global_optimisation/genetic_algorithm/cu4o4_cu111.yaml).
 - **Variable composition:** 4 offspring using only mutations: `exchange` (70%)
-  and `rattle` (30%).
+  and `multi_move` (30%).
   [Complete input](https://github.com/hsulab/GDPy/blob/dev/examples/global_optimisation/genetic_algorithm/cuxoy_cu111.yaml).
 
 Follow {ref}`running the examples <go-running-examples>` with these file settings:

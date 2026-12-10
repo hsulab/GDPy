@@ -30,24 +30,24 @@ Operators inherit `system.search_units.kind` and can override it with
 act on tagged groups, which can be intact molecules, reactive fragments such as
 OH, or single atoms. They require explicit seed tags.
 
-For `rattle`, `move`, `rotate`, and `bounce`, `particles` is optional. Omit it
+For `multi_move`, `multi_swap`, `move`, `rotate`, and `bounce`, `particles` is optional. Omit it
 (or use null) to select all eligible particles in the operator's group, which
 defaults to active. A list filters that group by species. Rotation requires a
 rotatable molecular group; bounce requires single-atom particles. Reaction and
 exchange operators still require the species that define their operation.
 
-`rattle`, `move`, and `bounce` support atom-wise proposals, using element symbols
+`multi_move`, `multi_swap`, `move`, and `bounce` support atom-wise proposals, using element symbols
 in `particles`; other BH operators currently reject atom-wise mode. For example,
 this operator moves individual H atoms even with a molecule-wise system default:
 
 ```yaml
 strategy:
   operators:
-    - method: rattle
+    - method: multi_move
       search_unit_kind: atom
       particles: [H]
-      rattle_strength: 0.3
-      rattle_prop: 0.2
+      max_disp: 0.3
+      fraction: 0.2
       temperature: 1000
 ```
 
@@ -89,7 +89,8 @@ Changing connectivity or effective operator grouping requires a new run.
 
 | Method | Proposal | Main settings |
 | --- | --- | --- |
-| {doc}`rattle` | Displace a randomly selected subset of particles together | `particles`, `rattle_strength` (0.8 Å), `rattle_prop` (0.4) |
+| {doc}`multi_swap` | Exchange disjoint particle pairs | `particles`, `fraction` (0.33) |
+| {doc}`multi_move` | Displace a randomly selected subset of particles together | `particles`, `max_disp` (0.8 Å), `fraction` (0.4) |
 | {doc}`bond_break` | Split a particle and move the detached fragment | `particles`, `detach`, `attach` |
 | {doc}`bond_form` | Move one atomic particle to a stationary site | `particles`, `attach`, `cutoffs`, `connectivity` |
 | {doc}`bounce` | Bias an atomic displacement along an axis | `particles`, required `direction` (`+x`, `-x`, `+y`, `-y`, `+z`, `-z`), `bias_ratio`, `max_disp`, `repulsion_strength` |
@@ -102,7 +103,8 @@ exchange moves.
 :hidden:
 :maxdepth: 1
 
-rattle
+multi_move
+multi_swap
 bond_break
 bond_form
 bounce
@@ -123,11 +125,11 @@ For example, collective displacements before relaxation use:
 ```yaml
 strategy:
   operators:
-    - method: rattle
+    - method: multi_move
       particles: [Cu]
       temperature: 600.0
-      rattle_strength: 0.1
-      rattle_prop: 0.4
+      max_disp: 0.1
+      fraction: 0.4
       probability: 1.0
       max_random_attempts: 100
 ```

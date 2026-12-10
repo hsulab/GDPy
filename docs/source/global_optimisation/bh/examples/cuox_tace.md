@@ -38,7 +38,7 @@ initialization, with 2 chains of 8 attempted steps:
 
 - **Baseline:** atomic `move` proposals at 500 K acceptance temperature.
   [Complete input](https://github.com/hsulab/GDPy/blob/dev/examples/global_optimisation/basin_hopping/cu4o4.yaml).
-- **Extinction filtering:** `rattle` proposals at 100000 K acceptance temperature
+- **Extinction filtering:** `multi_move` proposals at 100000 K acceptance temperature
   to demonstrate extinction and chain replacement. This is a demonstration
   setting, not a physical temperature.
   [Complete input](https://github.com/hsulab/GDPy/blob/dev/examples/global_optimisation/basin_hopping/cu4o4_thanos.yaml).

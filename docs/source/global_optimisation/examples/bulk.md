@@ -24,7 +24,7 @@ convergence rather than assuming the step limit reaches a minimum.
 
 ## methods
 
-- {doc}`genetic algorithm <../genetic-algorithm>`: 1 generation after initialization, with 2 offspring; `cut_and_splice` crossover and `rattle`, `strain` mutation.
+- {doc}`genetic algorithm <../genetic-algorithm>`: 1 generation after initialization, with 2 offspring; `cut_and_splice` crossover and `multi_move`, `strain` mutation.
   [Complete input](https://github.com/hsulab/GDPy/blob/dev/examples/global_optimisation/genetic_algorithm/cu4_bulk.yaml).
 
 Follow {ref}`running the examples <go-running-examples>` with these file settings:

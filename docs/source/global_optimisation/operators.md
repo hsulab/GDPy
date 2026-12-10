@@ -16,7 +16,7 @@ strategy:
     crossover:
       method: cut_and_splice
     mutation:
-      - method: rattle
+      - method: multi_move
         probability: 1.0
       - method: cluster_rotation
         probability: 0.5

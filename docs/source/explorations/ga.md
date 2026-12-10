@@ -164,7 +164,7 @@ strategy:
     crossover:
       method: cut_and_splice
     mutation:
-      - method: rattle
+      - method: multi_move
         probability: 1.0
       - method: mirror
         probability: 1.0

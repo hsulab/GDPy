@@ -29,7 +29,7 @@ convergence rather than assuming the step limit reaches a minimum.
 ## methods
 
 - **Chemical ordering — {doc}`genetic algorithm <../genetic-algorithm>`:**
-  1 generation with 2 offspring, using only Cu/Ni `swap` mutations at fixed Cu₇Ni₆ composition.
+  1 generation with 2 offspring, using only Cu/Ni `multi_swap` mutations at fixed Cu₇Ni₆ composition.
   [Complete input](https://github.com/hsulab/GDPy/blob/dev/examples/global_optimisation/genetic_algorithm/cu7ni6.yaml).
 - **Composition sweep — {doc}`basin hopping <../basin_hopping>`:** `broadcast`
   runs independent fixed-composition Cu₆Ni₂ and Cu₄Ni₄ searches. Each runs

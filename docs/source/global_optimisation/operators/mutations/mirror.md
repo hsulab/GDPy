@@ -62,7 +62,7 @@ is still rejected. Alternatively, set `system.search_units.kind: atom` to
 change the default for the whole search; individual operators can override it.
 
 For a molecular search that must retain fragment geometry, use a compatible
-mutation such as {ref}`rattle <ga-rattle-mutation>` or
-{ref}`swap <ga-swap-mutation>`. Supporting mirror mutation with molecule-wise
+mutation such as {ref}`multi_move <ga-multi-move-mutation>` or
+{ref}`multi_swap <ga-multi-swap-mutation>`. Supporting mirror mutation with molecule-wise
 operations requires a fragment-aware implementation; changing its kind to
 `molecule` cannot provide that behavior.
