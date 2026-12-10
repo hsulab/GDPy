@@ -6,6 +6,7 @@ import copy
 import itertools
 import json
 import pathlib
+import re
 import shlex
 from typing import Optional
 
@@ -67,14 +68,16 @@ class MaceTrainer(BasePotentialTrainer):
 
     def freeze(self):
         """"""
-        # models = list((self.directory/"checkpoints").glob("*.model"))
-        use_swa = self.config.get("swa", False)
-        if not use_swa:
-            model_fpath = self.directory / ("{}.model".format(self.config["name"]))
+        name = self.config.get("name", "mace")
+        if self.config.get("swa", False) or self.config.get("stage_two", False):
+            candidates = [f"{name}_stagetwo.model", f"{name}_swa.model"]
         else:
-            model_fpath = self.directory / ("{}_swa.model".format(self.config["name"]))
-
-        return model_fpath
+            candidates = [f"{name}.model"]
+        for filename in candidates:
+            path = self.directory / filename
+            if path.is_file():
+                return path
+        raise FileNotFoundError(f"No exported MACE model in {self.directory}: {candidates}")
 
     def _resolve_freeze_command(self, *args, **kwargs) -> str:
         """"""
@@ -155,33 +158,20 @@ class MaceTrainer(BasePotentialTrainer):
         #         f"{self.name} does not support initialising from a previous model."
         #     )
 
-        def _check_latest_checkpoint(ckpt_dir, model_name) -> Optional[int]:
-            """"""
-            ckpts = [p for p in ckpt_dir.glob(f"{model_name}*")]
-            # ckpt_models = [c for c in ckpts if c.name.endswith(".model")]
-            ckpt_models = [c for c in ckpts if c.name.endswith(".pt")]
-            num_ckpts = len(ckpt_models)
-            assert num_ckpts <= 1
-            if num_ckpts == 1:
-                ckpt_model = ckpt_models[0]
-                prev_seed = int(ckpt_model.name.split("-")[1].split("_")[0])
-            else:
-                prev_seed = None
-
-            return prev_seed
-
         def _get_latest_checkpoint(ckpt_dir, model_name):
-            """"""
-            ckpts = [p for p in ckpt_dir.glob(f"{model_name}*")]
-            ckpt_models = [c for c in ckpts if c.name.endswith(".pt")]
-            num_ckpts = len(ckpt_models)
-            assert num_ckpts <= 1
-            if num_ckpts == 1:
-                ckpt_model = ckpt_models[0]
-            else:
-                ckpt_model = None
+            pattern = re.compile(re.escape(model_name) + r"_run-(\d+)_epoch-(\d+)(?:_swa)?\.pt$")
+            candidates = []
+            for path in ckpt_dir.glob(f"{model_name}_run-*.pt"):
+                match = pattern.fullmatch(path.name)
+                if match:
+                    candidates.append((int(match[2]), path.stat().st_mtime, path))
+            return max(candidates, default=(0, 0, None))[2]
 
-            return ckpt_model
+        def _check_latest_checkpoint(ckpt_dir, model_name):
+            path = _get_latest_checkpoint(ckpt_dir, model_name)
+            if path is None:
+                return None
+            return int(path.name[len(model_name) + len("_run-"):].split("_epoch-")[0])
 
         # Check dataset type and convert it if necessary
         dataset = self._prepare_dataset(dataset)
@@ -302,8 +292,8 @@ class MaceTrainer(BasePotentialTrainer):
         logs = list((self.directory / "logs").glob("*.log"))
         if not logs:
             return False
-        assert len(logs) == 1, "There should be only one log."
-        with open(logs[0], "r") as fopen:
+        latest_log = max(logs, key=lambda path: path.stat().st_mtime)
+        with open(latest_log, "r") as fopen:
             lines = fopen.readlines()
         if lines and self.CONVERGENCE_FLAG in lines[-1]:
             converged = True

@@ -47,6 +47,35 @@ def test_current_mace_parser_and_explicit_device(tmp_path):
     assert args.max_num_epochs == 10
 
 
+def test_multiple_checkpoints_and_stage_two_export(tmp_path):
+    t = MaceTrainer({"name": "model-with-hyphen", "device": "cpu", "swa": True,
+                     "start_swa": 2}, directory=tmp_path, train_epochs=10, random_seed=4)
+    ck = tmp_path / "checkpoints"
+    ck.mkdir()
+    for epoch in (1, 3):
+        (ck / f"model-with-hyphen_run-8_epoch-{epoch}.pt").touch()
+    d = MaceDataloader(tmp_path / "train.xyz", tmp_path / "valid.xyz", 1)
+    t._train_from_the_restart(d, None)
+    assert json.loads((tmp_path / "mace.json").read_text())["seed"] == 8
+    with pytest.raises(FileNotFoundError):
+        t.freeze()
+    model = tmp_path / "model-with-hyphen_stagetwo.model"
+    model.touch()
+    assert t.freeze() == model
+
+
+def test_convergence_multiple_logs(tmp_path):
+    t = MaceTrainer({}, directory=tmp_path)
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "run-1.log").write_text("interrupted\n")
+    (logs / "run-2.log").write_text("INFO: Done\n")
+    import os
+    os.utime(logs / "run-1.log", (1, 1))
+    os.utime(logs / "run-2.log", (2, 2))
+    assert t.read_convergence()
+
+
 def test_xyz_serialization_preserves_seed_and_keys(tmp_path):
     from gdpx.data.loaders.dataset import XyzDataloader
     from gdpx.data.loaders.factory import create_dataloader
