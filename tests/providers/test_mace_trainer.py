@@ -76,6 +76,29 @@ def test_convergence_multiple_logs(tmp_path):
     assert t.read_convergence()
 
 
+def test_export_raw_forces_and_missing_stress(tmp_path):
+    import numpy as np
+    from ase import Atoms
+    from ase.constraints import FixAtoms
+    from ase.calculators.singlepoint import SinglePointCalculator
+    from ase.io import read, write
+    a = Atoms("HH", positions=[[0, 0, 0], [0, 0, 1]])
+    forces = np.ones((2, 3))
+    a.calc = SinglePointCalculator(a, energy=1.0, forces=forces)
+    a.set_constraint(FixAtoms(indices=[0]))
+    t = MaceTrainer({}, directory=tmp_path)
+    exported = list(t._export_frames([a]))[0]
+    np.testing.assert_equal(exported.arrays["REF_forces"], forces)
+    assert exported.info["REF_energy"] == 1.0
+    assert exported.info["config_stress_weight"] == 0.0
+    assert "REF_stress" not in exported.info
+    assert a.constraints  # The source dataset is unchanged.
+    write(tmp_path / "export.xyz", [exported])
+    restored = read(tmp_path / "export.xyz")
+    np.testing.assert_equal(restored.arrays["REF_forces"], forces)
+    assert restored.info["config_stress_weight"] == 0.0
+
+
 def test_xyz_serialization_preserves_seed_and_keys(tmp_path):
     from gdpx.data.loaders.dataset import XyzDataloader
     from gdpx.data.loaders.factory import create_dataloader

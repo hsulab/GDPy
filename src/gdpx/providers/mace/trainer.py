@@ -95,6 +95,8 @@ class MaceTrainer(BasePotentialTrainer):
         # - update config
         train_config = copy.deepcopy(self.config)
         train_config["name"] = train_config.get("name", "mace")
+        for prop in ("energy", "forces", "stress"):
+            train_config.setdefault(f"{prop}_key", f"REF_{prop}")
         train_config["seed"] = self.random_seed
         train_config["train_file"] = str(dataset.train_file)
         train_config["valid_file"] = str(dataset.test_file)
@@ -239,6 +241,26 @@ class MaceTrainer(BasePotentialTrainer):
 
         return command
 
+    def _export_frames(self, frames):
+        """Export raw reference labels without applying ASE constraints."""
+        for original in frames:
+            atoms = original.copy()
+            atoms.calc = copy.deepcopy(original.calc)
+            results = {} if original.calc is None else original.calc.results
+            for prop in ("energy", "forces", "stress"):
+                key = self.config.get(f"{prop}_key", f"REF_{prop}")
+                container = atoms.arrays if prop == "forces" else atoms.info
+                if prop in results:
+                    # Reserved ASE names are written from the calculator itself.
+                    if key != prop:
+                        container[key] = copy.deepcopy(results[prop])
+                elif key not in container:
+                    atoms.info[f"config_{prop}_weight"] = 0.0
+            # MACE's compatibility reader uses get_forces() for reserved names.
+            atoms.set_constraint()
+            yield atoms
+
+
     def _prepare_dataset(self, dataset, *args, **kwargs):
         """Prepare a reann dataset for training.
 
@@ -256,10 +278,10 @@ class MaceTrainer(BasePotentialTrainer):
             # NOTE: reann does not support split-system training,
             #       so we need merge all structures into one list
             train_frames = itertools.chain(*train_frames)
-            write(self.directory / self._train_fname, train_frames)
+            write(self.directory / self._train_fname, self._export_frames(train_frames))
 
             test_frames = itertools.chain(*test_frames)
-            write(self.directory / self._test_fname, test_frames)
+            write(self.directory / self._test_fname, self._export_frames(test_frames))
 
             dataset = MaceDataloader(
                 train_file=self.directory / self._train_fname,
