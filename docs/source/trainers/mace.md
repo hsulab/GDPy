@@ -31,6 +31,8 @@ supported by MACE.
 - device: An explicit setting is preserved; otherwise detected as cpu or cuda. Set
   `device: cuda` when preparing jobs on a CPU login node for GPU execution.
 - Boolean values are passed through JSON, supporting both flags and typed booleans.
+- Current `_stagetwo.model` and older `_swa.model` exports are both recognized.
+- Restart selects the highest epoch when several checkpoints are retained.
 
 :::{note}
 Train set are data used to optimise model parameters. Validation set are data
@@ -62,7 +64,7 @@ trainer:
     hidden_irreps: "128x0e + 128x1o"
     r_max: 4.0
     swa: true
-    start_swa: 10
+    start_swa: 5
     ema: true
     ema_decay: 0.99
     amsgrad: true
@@ -73,9 +75,8 @@ trainer:
 ```
 
 :::{warning}
-If one uses `swa`, **gdp** will not check if `start_swa` is smaller than
-`max_num_epochs`. If `start_swa` is larger than `max_num_epochs`, there will
-be an error when saving the model.
+When `swa` is enabled, set `0 < start_swa < train_epochs`; GDPy validates
+this before training.
 :::
 
 [mace]: https://github.com/ACEsuit/mace
