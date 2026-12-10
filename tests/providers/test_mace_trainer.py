@@ -123,3 +123,62 @@ def test_mace_cli_preserves_directory_dataset(monkeypatch, tmp_path):
     run_trainer(path, tmp_path)
     assert isinstance(received[0], XyzDataloader)
     assert received[0].init_random_seed == 1112
+
+
+def _xyz_dataset(tmp_path, ratio):
+    import numpy as np
+    from ase import Atoms
+    from ase.calculators.singlepoint import SinglePointCalculator
+    from ase.io import write
+    from gdpx.data.loaders.dataset import XyzDataloader
+    system = tmp_path / "data" / "tiny-H2-molecule"
+    system.mkdir(parents=True)
+    frames = []
+    for i in range(4):
+        a = Atoms("H2", positions=[[0, 0, 0], [0, 0, 0.7 + i * 0.01]])
+        a.info["frame_id"] = i
+        a.calc = SinglePointCalculator(a, energy=float(i), forces=np.zeros((2, 3)))
+        frames.append(a)
+    write(system / "frames.xyz", frames)
+    return XyzDataloader(system.parent, train_ratio=ratio, batchsize=2, random_seed=1)
+
+
+def test_all_training_uses_one_frame_validation_and_no_test(tmp_path):
+    from ase.io import read
+    from gdpx.data.loaders.factory import create_dataloader
+    from mace.tools.arg_parser import build_default_arg_parser
+    t = MaceTrainer({"device": "cpu"}, directory=tmp_path / "shared", random_seed=1)
+    d = t._prepare_dataset(_xyz_dataset(tmp_path, 1.0))
+    train = read(d.train_file, ":")
+    valid = read(d.valid_file, ":")
+    assert [a.info["frame_id"] for a in train] == [0, 1, 2, 3]
+    assert len(valid) == 1 and valid[0].info["frame_id"] == 0
+    assert d.test_file.stat().st_size == 0
+    clone = create_dataloader(d.as_dict())
+    assert clone.valid_file == d.valid_file
+    worker = MaceTrainer({"device": "cpu"}, directory=tmp_path / "m0", random_seed=2)
+    command = worker._train_from_the_restart(clone, None)
+    c = json.loads((worker.directory / "mace.json").read_text())
+    assert "test_file" not in c
+    assert c["valid_file"] == str(d.valid_file)
+    args = build_default_arg_parser().parse_args(shlex.split(command)[1:])
+    assert args.test_file is None
+
+
+def test_nonempty_split_preserves_existing_validation(tmp_path):
+    from ase.io import read
+    t = MaceTrainer({}, directory=tmp_path / "out")
+    d = t._prepare_dataset(_xyz_dataset(tmp_path, 0.5))
+    assert len(read(d.train_file, ":")) == 2
+    assert len(read(d.test_file, ":")) == 2
+    assert d.valid_file == d.test_file
+    assert t._update_config(d)["test_file"] == str(d.test_file)
+
+
+def test_empty_training_cannot_supply_monitoring_frame(tmp_path):
+    (tmp_path / "train.xyz").touch()
+    (tmp_path / "test.xyz").touch()
+    d = MaceDataloader(tmp_path / "train.xyz", tmp_path / "test.xyz", 2)
+    t = MaceTrainer({}, directory=tmp_path)
+    with pytest.raises(ValueError, match="at least one training structure"):
+        t._prepare_dataset(d)

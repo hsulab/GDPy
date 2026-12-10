@@ -8,9 +8,11 @@ import json
 import pathlib
 import re
 import shlex
+
 from typing import Optional
 
-from ase.io import write
+
+from ase.io import read, write
 
 from gdpx.data.loaders.mace import MaceDataloader
 
@@ -26,6 +28,7 @@ class MaceTrainer(BasePotentialTrainer):
 
     _train_fname = "_train.xyz"
     _test_fname = "_test.xyz"
+    _valid_fname = "_valid.xyz"
 
     #: Flag indicates that the training is finished properly.
     CONVERGENCE_FLAG: str = "Done"
@@ -99,13 +102,17 @@ class MaceTrainer(BasePotentialTrainer):
             train_config.setdefault(f"{prop}_key", f"REF_{prop}")
         train_config["seed"] = self.random_seed
         train_config["train_file"] = str(dataset.train_file)
-        train_config["valid_file"] = str(dataset.test_file)
+        train_config["valid_file"] = str(dataset.valid_file)
         train_config["valid_fraction"] = 0.0
         test_file = train_config.get("test_file")
         if test_file is not None:
             train_config["test_file"] = str(pathlib.Path(test_file).resolve())
-        else:
+        elif dataset.valid_file == dataset.test_file:
             train_config["test_file"] = str(dataset.test_file)
+        else:
+            # An empty GDP test split uses one training frame for MACE monitoring.
+            # Do not present that frame as an independent test set.
+            train_config.pop("test_file", None)
 
         # TODO: plus one to save the final checkpoint?
         train_config["max_num_epochs"] = self.train_epochs
@@ -260,9 +267,8 @@ class MaceTrainer(BasePotentialTrainer):
             atoms.set_constraint()
             yield atoms
 
-
     def _prepare_dataset(self, dataset, *args, **kwargs):
-        """Prepare a reann dataset for training.
+        """Prepare a MACE dataset for training.
 
         Currently, it only supports converting xyz dataset.
 
@@ -275,13 +281,20 @@ class MaceTrainer(BasePotentialTrainer):
         if not isinstance(dataset, MaceDataloader):
             set_names, train_frames, test_frames, adjusted_batchsizes = dataset.split_train_and_test()
 
-            # NOTE: reann does not support split-system training,
+            # NOTE: merge subsystem training data,
             #       so we need merge all structures into one list
             train_frames = itertools.chain(*train_frames)
             write(self.directory / self._train_fname, self._export_frames(train_frames))
 
-            test_frames = itertools.chain(*test_frames)
-            write(self.directory / self._test_fname, self._export_frames(test_frames))
+            test_frames = iter(itertools.chain(*test_frames))
+            first_test = next(test_frames, None)
+            if first_test is None:
+                (self.directory / self._test_fname).write_text("")
+            else:
+                write(
+                    self.directory / self._test_fname,
+                    self._export_frames(itertools.chain([first_test], test_frames)),
+                )
 
             dataset = MaceDataloader(
                 train_file=self.directory / self._train_fname,
@@ -291,6 +304,22 @@ class MaceTrainer(BasePotentialTrainer):
             )
         else:
             ...
+
+        if (dataset.valid_file == dataset.test_file
+                and dataset.test_file.is_file() and dataset.test_file.stat().st_size == 0):
+            if not dataset.train_file.is_file() or dataset.train_file.stat().st_size == 0:
+                raise ValueError("MACE requires at least one training structure.")
+            valid_file = self.directory / self._valid_fname
+            write(valid_file, read(dataset.train_file, index=0))
+            self._print(
+                "MACE: empty test split; copying the first training structure into "
+                "validation for monitoring only. It remains in training; no test evaluation."
+            )
+            dataset = MaceDataloader(
+                train_file=dataset.train_file, test_file=dataset.test_file,
+                batchsize=dataset.batchsize, directory=dataset.directory,
+                valid_file=valid_file,
+            )
 
         return dataset
 
