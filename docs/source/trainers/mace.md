@@ -15,11 +15,11 @@ for CPU and GPU installation options.
 ## configuration
 
 **gdp** writes `./_train.xyz` and `./_test.xyz` into the training directory based on
-`dataset` and generates a command line based on `trainer`.
+`dataset` and writes a `mace.json` configuration based on `trainer`.
 
 Notice some parameters are override by **gdp** based on the `dataset` and the `trainer`
-parameters. The `trainer.config` section will be converted to a command line as
-`mace_run_train --name='MACE_model' ...`, which is the training command
+parameters. The `trainer.config` section is serialized to JSON (`indent=2`) and invoked as
+`mace_run_train --config=/absolute/path/mace.json`, which is the training command
 supported by MACE.
 
 - seed: Override by `trainer.seed`
@@ -28,8 +28,9 @@ supported by MACE.
 - train_file: Override as `./_train.xyz`
 - valid_file: Override as `./_test.xyz`
 - valid_fraction: Always 0.
-- device: Automatically detected (either cpu or cuda). No Apple Silicon!
-- config_type_weights: Must be a string instead of a dictionary.
+- device: An explicit setting is preserved; otherwise detected as cpu or cuda. Set
+  `device: cuda` when preparing jobs on a CPU login node for GPU execution.
+- Boolean values are passed through JSON, supporting both flags and typed booleans.
 
 :::{note}
 Train set are data used to optimise model parameters. Validation set are data
@@ -78,3 +79,6 @@ be an error when saving the model.
 :::
 
 [mace]: https://github.com/ACEsuit/mace
+
+User-authored workflow inputs and configuration files may remain YAML.
+The generated `mace.json` in each model directory is a resolved runtime snapshot.
