@@ -4,7 +4,9 @@
 
 import copy
 import itertools
+import json
 import pathlib
+import shlex
 from typing import Optional
 
 from ase.io import write
@@ -153,21 +155,6 @@ class MaceTrainer(BasePotentialTrainer):
         #         f"{self.name} does not support initialising from a previous model."
         #     )
 
-        def _add_command_options(command, config) -> str:
-            """"""
-            # - convert to command line options...
-            command = command + " "
-            for k, v in config.items():
-                if isinstance(v, bool):
-                    if v:
-                        command += f"--{k}  "
-                elif isinstance(v, int) or isinstance(v, float):
-                    command += f"--{k}={str(v)}  "
-                else:
-                    command += f"--{k}='{str(v)}'  "
-
-            return command
-
         def _check_latest_checkpoint(ckpt_dir, model_name) -> Optional[int]:
             """"""
             ckpts = [p for p in ckpt_dir.glob(f"{model_name}*")]
@@ -251,7 +238,14 @@ class MaceTrainer(BasePotentialTrainer):
                     # train from the scratch and no config needs update
                     ...
 
-        command = _add_command_options(raw_command, train_config)
+        # MACE's YAML config parser also accepts JSON. Keep the generated input
+        # separate from the editable workflow YAML and avoid shell interpolation.
+        # E0s is a Python-literal option: preserve integer atomic-number keys.
+        if isinstance(train_config.get("E0s"), dict):
+            train_config["E0s"] = repr(train_config["E0s"])
+        config_path = self.directory / "mace.json"
+        config_path.write_text(json.dumps(train_config, indent=2) + "\n")
+        command = raw_command + " --config=" + shlex.quote(str(config_path.resolve()))
 
         return command
 

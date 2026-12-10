@@ -22,6 +22,31 @@ def test_constructor_and_roundtrip(tmp_path):
     assert clone.random_seed == 7
 
 
+def test_current_mace_parser_and_explicit_device(tmp_path):
+    pytest.importorskip("mace")
+    from mace.tools.arg_parser import build_default_arg_parser
+    t = MaceTrainer({"name": "test", "device": "cuda", "compute_stress": True,
+                     "compute_forces": False, "pair_repulsion": True,
+                     "ema": True, "restart_latest": False,
+                     "hidden_irreps": "128x0e + 128x1o", "E0s": {1: -1.0, 8: -2.0}},
+                    directory=tmp_path, random_seed=3, train_epochs=10)
+    d = MaceDataloader(tmp_path / "train.xyz", tmp_path / "valid.xyz", 16)
+    command = t._train_from_the_restart(d, None)
+    args = build_default_arg_parser().parse_args(shlex.split(command)[1:])
+    cached = (tmp_path / "mace.json").read_text()
+    assert cached == json.dumps(json.loads(cached), indent=2) + "\n"
+    assert not (tmp_path / "mace.yaml").exists()
+    import ast
+    assert ast.literal_eval(args.E0s) == {1: -1.0, 8: -2.0}
+    assert args.compute_stress is True
+    assert args.compute_forces is False
+    assert args.pair_repulsion is True
+    assert args.restart_latest is False
+    assert args.device == "cuda"
+    assert args.batch_size == 16
+    assert args.max_num_epochs == 10
+
+
 def test_xyz_serialization_preserves_seed_and_keys(tmp_path):
     from gdpx.data.loaders.dataset import XyzDataloader
     from gdpx.data.loaders.factory import create_dataloader
