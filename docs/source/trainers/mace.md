@@ -84,5 +84,15 @@ this before training.
 
 [mace]: https://github.com/ACEsuit/mace
 
+## All-training datasets
+
+With an empty GDP test split (for example `train_ratio: 1.0`), the MACE adapter
+keeps every training frame, writes an empty `_test.xyz`, and copies the first
+training frame to `_valid.xyz` for MACE's required monitoring. It does not pass
+`test_file` to MACE unless an explicit test file is configured. The one-frame
+validation metrics and checkpoint selection are based on a training example;
+they do not estimate generalization. Evaluate an independent test set afterward.
+The separate validation path survives shared-dataset serialization for committees.
+
 User-authored workflow inputs and configuration files may remain YAML.
 The generated `mace.json` in each model directory is a resolved runtime snapshot.
