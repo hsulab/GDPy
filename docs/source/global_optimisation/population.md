@@ -138,11 +138,13 @@ Legacy `strategy.objective` remains accepted; do not specify both locations.
 boundary conditions. It defaults to `true`. Set it to `false` for isolated
 clusters, as in this example.
 
-### composition and cell
+### composition
 
 `composition` defines particles to generate. With a `substrate`, these particles
 are added to the support; without one, they form the complete structure.
 Builders inherit these settings unless overridden locally.
+
+### cell
 
 `cell` defines the simulation cell. A substrate supplies its cell when this is
 omitted. If both are supplied, a missing substrate cell is filled without scaling
