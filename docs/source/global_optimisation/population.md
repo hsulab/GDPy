@@ -30,13 +30,11 @@ population:
         allow_isolated: false
     # Exclude evaluated structures with Cu–Cu contacts below 1.5 Å.
     # thanos:
-    #   - name: restraints
-    #     restraints:
-    #       - type: contact_count
-    #         pair: [Cu, Cu]
-    #         max: 0
-    #         distance: {min: 0.0, max: 1.5}
-    #         scope: all_atoms
+    #   - name: contact_count
+    #     pair: [Cu, Cu]
+    #     max: 0
+    #     distance: {min: 0.0, max: 1.5}
+    #     scope: all_atoms
 
   search_size:
     initial:
