@@ -209,7 +209,8 @@ def insert_one_particle(
     # Set the tag for the inserted particle,
     # which should not be used in atoms.
     if particle_tag is None:
-        particle_tag = int(np.max(atoms.get_tags()) + 17)
+        from gdpx.structures.tags import allocate_tags
+        particle_tag = int(allocate_tags(atoms.get_tags())[0])
     particle.set_tags(particle_tag)
 
     # Check if we should check neighbour distances
@@ -286,7 +287,8 @@ def insert_one_particle_on_site(
     # Set the tag for the inserted particle,
     # which should not be used in atoms.
     if particle_tag is None:
-        particle_tag = int(np.max(atoms.get_tags()) + 17)
+        from gdpx.structures.tags import allocate_tags
+        particle_tag = int(allocate_tags(atoms.get_tags())[0])
     particle.set_tags(particle_tag)
 
     chemical_formula = particle.get_chemical_formula()

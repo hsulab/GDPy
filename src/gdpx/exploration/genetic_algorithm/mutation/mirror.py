@@ -1,3 +1,4 @@
+from gdpx.structures.roles import operator_mask
 from typing import Optional
 
 import numpy as np
@@ -26,7 +27,7 @@ class MirrorMutation(OffspringCreator):
     ):
         """Initialise the mutation.
 
-        Mobile atoms are selected by tag != 0.
+        Mobile atoms are selected by the operator scope.
 
         Args:
             blmin: Dictionary defining the minimum allowed
@@ -71,7 +72,7 @@ class MirrorMutation(OffspringCreator):
         reflect = self.reflect
         tc = True
 
-        slab, top = atoms[atoms.get_tags() == 0], atoms[atoms.get_tags() != 0]
+        slab, top = atoms[~operator_mask(atoms)], atoms[operator_mask(atoms)]
         if not len(top):
             return None
 

@@ -163,6 +163,18 @@ class PopulationBasedExploration(BaseExploration):
         return prepared
 
     def _prepare_population_constraints(self):
+        from pathlib import Path
+        from ase.db import connect
+        from gdpx.structures.tags import validate_fragment_tags
+        from gdpx.structures.roles import role_arrays
+        database = Path(self.directory) / 'candidates.db'
+        if database.exists():
+            for row in connect(database).select():
+                if row.natoms:
+                    atoms = row.toatoms(add_additional_information=True)
+                    validate_fragment_tags(atoms)
+                    if role_arrays(atoms) is None:
+                        raise ValueError('Legacy search without atom roles; migrate seeds and start a new search directory.')
         self.population_config.constraints.bind_directory(self.directory)
 
     def register_runtime(self, runtime):

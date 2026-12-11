@@ -1,3 +1,4 @@
+from gdpx.structures.roles import operator_mask
 # fmt: off
 
 """Cut-and-splice crossover for periodic and supported structures."""
@@ -207,10 +208,10 @@ class PeriodicCutAndSpliceCrossover(OffspringCreator):
         """Crosses the two atoms objects and returns one"""
 
         # Tags define the mobile set independently of array ordering.
-        a1 = a1[a1.get_tags() != 0]
-        a2 = a2[a2.get_tags() != 0]
+        a1 = a1[operator_mask(a1)]
+        a2 = a2[operator_mask(a2)]
         if not len(a1) or len(a1) != len(a2):
-            raise ValueError('Parents must have equal, nonempty mobile sets (tag != 0).')
+            raise ValueError('Parents must have equal, nonempty selected mobile sets.')
 
         if not np.array_equal(a1.numbers, a2.numbers):
             err = 'Trying to pair two structures with different stoichiometry'
@@ -381,11 +382,12 @@ class PeriodicCutAndSpliceCrossover(OffspringCreator):
         tags = a1.get_tags() if self.use_tags else np.arange(len(a1))
 
         # Generate list of all atoms / atom groups:
-        p1, p2, sym = [], [], []
+        p1, p2, sym, particle_indices = [], [], [], []
         for i in np.unique(tags):
             indices = np.where(tags == i)[0]
             s = ''.join([symbols[j] for j in indices])
             sym.append(s)
+            particle_indices.append(indices)
 
             for i, (a, p) in enumerate(zip([a1, a2], [p1, p2])):
                 c = a.get_cell()
@@ -458,9 +460,9 @@ class PeriodicCutAndSpliceCrossover(OffspringCreator):
 
         # Construct the cartesian positions and reorder the atoms
         # to follow the original order
-        newpos = []
+        newpos = np.empty((N, 3))
         pbc = a1.get_pbc()
-        for s in sym:
+        for indices, s in zip(particle_indices, sym):
             p = use_total[s].pop()
             c = a1.get_cell() if p.origin == 0 else a2.get_cell()
             pos = np.dot(p.scaled_positions, c)
@@ -468,10 +470,8 @@ class PeriodicCutAndSpliceCrossover(OffspringCreator):
             vectors, _lengths = find_mic(pos - cop, c, pbc)
             newcop = np.dot(p.cop, cell)
             pos = newcop + vectors
-            for row in pos:
-                newpos.append(row)
+            newpos[indices] = pos
 
-        newpos = np.reshape(newpos, (N, 3))
         num = a1.get_atomic_numbers()
         child = Atoms(numbers=num, positions=newpos, pbc=pbc, cell=cell,
                       tags=a1.get_tags())

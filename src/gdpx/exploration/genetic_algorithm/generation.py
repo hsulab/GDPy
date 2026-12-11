@@ -24,29 +24,18 @@ def compare_two_atoms_by_substrates(a0: Atoms, a1: Atoms, dtol: float = 0.20) ->
         dtol: The distance tolerance.
 
     """
-    similar = True
-
-    # Find the substrate in the atoms, which always has zero tags.
-    a0_substrate_indices = [i for i, tag in enumerate(a0.get_tags()) if tag == 0]
-    num_a0_substrate = len(a0_substrate_indices)
-
-    a1_substrate_indices = [i for i, tag in enumerate(a1.get_tags()) if tag == 0]
-    num_a1_substrate = len(a1_substrate_indices)
-
-    if num_a0_substrate == num_a1_substrate:
-        # Check the positions of the substrate atoms. The cell should be checked before.
-        a0_substrate_positions = a0.get_positions()[a0_substrate_indices]
-        a1_substrate_positions = a1.get_positions()[a1_substrate_indices]
-        _, mic_distances = find_mic(a1_substrate_positions - a0_substrate_positions, a0.get_cell())
-        dmax = np.max(mic_distances) if len(mic_distances) else 0.0
-        if dmax <= dtol:
-            similar = True
-        else:
-            similar = False
-    else:
-        similar = False
-
-    return similar
+    from gdpx.structures.roles import role_arrays, substrate_mask
+    first, second = np.flatnonzero(substrate_mask(a0)), np.flatnonzero(substrate_mask(a1))
+    if not np.array_equal(first, second) or not np.array_equal(a0.numbers[first], a1.numbers[second]):
+        return False
+    if not len(first):
+        return True
+    if (not np.array_equal(a0.pbc, a1.pbc) or not np.allclose(a0.cell, a1.cell)
+            or not np.array_equal(role_arrays(a0)['is_buffer'][first], role_arrays(a1)['is_buffer'][second])):
+        return False
+    displacement = a1.positions[second] - a0.positions[first]
+    _, distances = find_mic(displacement, a0.cell, a0.pbc)
+    return bool(np.max(distances, initial=0.) <= dtol)
 
 
 def is_reproduction_isolation(candidates: Optional[tuple[Atoms, Atoms]]) -> bool:
@@ -154,7 +143,7 @@ class GeneticGenerationManager:
         self.pmut_custom = reproduction_params.get("custom_mutation_probability", 0.5)
 
         # Get the tolerance for comparing two atoms by substrates
-        self.substrate_dtol = substrate_params.get("distance_tolerance", -1.0)  # Ang
+        self.substrate_dtol = substrate_params.get("distance_tolerance", 0.20)  # Ang
 
         return
 
@@ -501,12 +490,13 @@ class GeneticGenerationManager:
             )
 
         def compatible(first, second):
+            if not compare_two_atoms_by_substrates(first, second, dtol=max(0., self.substrate_dtol)):
+                return False
             if getattr(pairing, "allow_variable_composition", False):
                 return True
             if is_reproduction_isolation((first, second)):
                 return False
-            return self.substrate_dtol <= 0.0 or compare_two_atoms_by_substrates(
-                first, second, dtol=self.substrate_dtol)
+            return True
 
         parents = self.selector.select_pair(population, compatible=compatible)
         if parents is None:
@@ -520,12 +510,13 @@ class GeneticGenerationManager:
         for parent in parents:
             parent.info = copy.deepcopy(parent.info)
 
-        # Operators select mobile atoms by tags; retain substrate geometry policy.
+        # Retain the first parent's current substrate geometry.
         prev_substrate = None
         curr_substrate = None
         if self.substrate_dtol > 0.0:
             prev_substrate = database.get_substrate()
-            substrate_indices = [i for i, tag in enumerate(parents[0].get_tags()) if tag == 0]
+            from gdpx.structures.roles import substrate_mask
+            substrate_indices = np.flatnonzero(substrate_mask(parents[0]))
             curr_substrate = copy.deepcopy(parents[0][substrate_indices])
 
         if hasattr(pairing, "slab") and curr_substrate is not None:

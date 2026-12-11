@@ -52,11 +52,9 @@ class ClusterCutAndSpliceCrossover(OffspringCreator):
         first_part, second_part = Atoms(), Atoms()
         for atom in first:
             if np.dot(atom.position, normal) > 0:
-                atom.tag = 1
                 first_part.append(atom)
         for atom in second:
             if np.dot(atom.position, normal) < 0:
-                atom.tag = 2
                 second_part.append(atom)
 
         if self.keep_composition:
@@ -90,6 +88,8 @@ class ClusterCutAndSpliceCrossover(OffspringCreator):
         second_part.translate(-normal * maximum_shift)
         for atom in chain(first_part, second_part):
             child.append(atom)
+        from gdpx.structures.tags import allocate_tags
+        child.set_tags(allocate_tags(count=len(child)))
         description = f"{self.descriptor}:Parents {first.info['confid']} {second.info['confid']}"
         return self.finalize_individual(child), description
 

@@ -6,6 +6,8 @@ from numbers import Real
 import numpy as np
 from ase.data import atomic_numbers, covalent_radii
 from ase.neighborlist import neighbor_list
+from gdpx.structures.tags import allocate_tags, FIRST_FRAGMENT_TAG
+from gdpx.structures.roles import membership, substrate_mask
 
 
 def positive_number(value, name):
@@ -37,7 +39,7 @@ def component(graph, start, removed=None):
 
 
 class FragmentPolicy:
-    """Infer chemical fragments without absorbing mobile atoms into tag 0."""
+    """Infer chemical fragments without changing search roles."""
 
     def __init__(self, bond_ratio=1.2, bond_cutoffs=None):
         self.bond_ratio = positive_number(bond_ratio, "bond_ratio")
@@ -62,7 +64,7 @@ class FragmentPolicy:
 
     def graph(self, atoms, include_substrate=False, active=None):
         if not atoms.has("tags") or np.any(atoms.get_tags() < 0):
-            raise ValueError("bond_change requires nonnegative tags: substrate 0, mobile fragments positive.")
+            raise ValueError("bond_change requires explicit nonnegative fragment tags.")
         symbols, tags = atoms.get_chemical_symbols(), atoms.get_tags()
         types = sorted(set(symbols))
         cutoffs = {(a, b): self.cutoff((a, b)) for a in types for b in types}
@@ -77,28 +79,18 @@ class FragmentPolicy:
                 continue
             if active is not None and (not active[i] or not active[j]):
                 continue
-            if i == j or (active is None and not include_substrate and (tags[i] == 0 or tags[j] == 0)):
+            if i == j or (active is None and not include_substrate and (substrate_mask(atoms)[i] or substrate_mask(atoms)[j])):
                 continue
             graph[i].add(j)
             graph[j].add(i)
             edges.add(tuple(sorted((i, j))))
-        if include_substrate:
-            # All substrate atoms represent one immovable body, even if the
-            # distance graph contains a vacuum gap or disconnected pieces.
-            substrate = np.flatnonzero(tags == 0).tolist()
-            for i, j in zip(substrate, substrate[1:]):
-                graph[i].add(j)
-                graph[j].add(i)
         return graph, sorted(edges)
 
     @staticmethod
     def active_mask(atoms):
         """Use persisted search membership, independently of tags and freezing."""
-        active = atoms.arrays.get("gdpx_active")
-        if active is None:
-            active = atoms.info.get("data", {}).get("search_space", {}).get("active")
-        if active is None:
-            active = atoms.get_tags() > 0
+        groups = membership(atoms)
+        active = groups['active'] if groups is not None else np.ones(len(atoms), bool)
         active = np.asarray(active, dtype=bool)
         if active.shape != (len(atoms),):
             raise ValueError("Active search membership does not match atom count.")
@@ -114,10 +106,10 @@ class FragmentPolicy:
             group = sorted(component(graph, min(unseen)))
             groups.append(group)
             unseen.difference_update(group)
-        assigned, used = {}, set(old[~active].tolist()) | {0}
+        assigned, used = {}, set(old[~active].tolist()) | set(range(FIRST_FRAGMENT_TAG))
         if preferred is not None:
             index, tag = preferred
-            if active[index] and tag > 0 and tag not in used:
+            if active[index] and tag >= FIRST_FRAGMENT_TAG and tag not in used:
                 for number, group in enumerate(groups):
                     if index in group:
                         assigned[number] = int(tag)
@@ -131,7 +123,7 @@ class FragmentPolicy:
             if number not in assigned and tag not in used:
                 assigned[number] = tag
                 used.add(tag)
-        fresh = int(old.max(initial=0)) + 1
+        fresh = int(allocate_tags(old)[0])
         result = old.copy()
         for number, group in enumerate(groups):
             if number not in assigned:

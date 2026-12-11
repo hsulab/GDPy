@@ -128,7 +128,8 @@ class RandomBulkCandidateGenerator:
                 continue
             scaled = self.rng.random((len(self.numbers), 3))
             atoms = Atoms(numbers=self.numbers, scaled_positions=scaled, cell=cell, pbc=True)
-            atoms.set_tags(np.arange(len(atoms), dtype=int))
+            from gdpx.structures.tags import allocate_tags
+            atoms.set_tags(allocate_tags(count=len(atoms)))
             if atoms_too_close(atoms, self.minimum_distances):
                 continue
             if self.test_too_far and len(atoms) > 1:
@@ -391,15 +392,17 @@ class RandomBulkBuilder(StructureModifier):
                 f"Failed to create {size} structures after {num_attempts} attempts, only {num_frames} are created."
             )
 
-        # The ase startgenerator assigns tags from 0
-        # while tag=0 is reserved for substrate,
-        # so we need to reassign tags to avoid conflicts.
+        # Normalize builder-specific fragment labels to ordinary IDs >= 10.
         num_atoms_in_substrate = len(self._substrate)
         assert num_atoms_in_substrate == 0
         for atoms in frames:
             prev_tags = atoms.get_tags()
-            assert prev_tags.min() == 0
-            atoms.set_tags(prev_tags + 1)
+            from gdpx.structures.tags import allocate_tags
+            unique = np.unique(prev_tags)
+            remap = dict(zip(unique, allocate_tags(count=len(unique))))
+            atoms.set_tags([remap[tag] for tag in prev_tags])
+            from gdpx.structures.roles import set_roles
+            set_roles(atoms, np.zeros(len(atoms), bool))
 
         # Sort atoms in each structure by tags
         if self.sort_by_natoms_per_type:

@@ -13,7 +13,7 @@ def signatures(composition, substrate, molecular):
     result = set()
     for fragments in CompositionSpace(composition).iter_fragments():
         atoms = substrate.copy() if substrate is not None else Atoms()
-        tag = int(max(atoms.get_tags(), default=0))
+        tag = max(9, int(max(atoms.get_tags(), default=9)))
         for fragment in fragments:
             tag += 1
             fragment.set_tags(tag)
@@ -27,10 +27,14 @@ def signature(atoms, molecular):
     if not molecular:
         return numbers, ()
     tags = atoms.get_tags()
-    # The zero-tag support is distinct; positive tag labels need not be consecutive.
-    support = tuple(sorted(atoms.numbers[tags == 0]))
-    particles = tuple(sorted(tuple(sorted(atoms.numbers[tags == tag]))
-                             for tag in np.unique(tags) if tag > 0))
+    # The substrate support is distinct; positive tag labels need not be consecutive.
+    from gdpx.structures.roles import substrate_mask, role_arrays
+    support_mask = substrate_mask(atoms)
+    roles = role_arrays(atoms)
+    support = tuple((int(n), bool(b)) for n, b in zip(atoms.numbers[support_mask],
+        roles['is_buffer'][support_mask] if roles is not None else []))
+    particles = tuple(sorted(tuple(sorted(atoms.numbers[(tags == tag) & ~support_mask]))
+                             for tag in np.unique(tags[~support_mask])))
     return numbers, (support, particles)
 
 
@@ -43,7 +47,7 @@ def check_signature(atoms, expected, molecular, source):
                          "do not match the configured composition and substrate.")
     if actual not in expected:
         raise ValueError(f"{source}: particle tags do not match the configured composition "
-                         "and substrate; use tag 0 for support and one positive tag per particle.")
+                         "and substrate; use explicit substrate/buffer arrays and fragment tags >= 10.")
 
 
 def check_layout(atoms, templates, source):
@@ -57,7 +61,10 @@ def check_layout(atoms, templates, source):
     if not matching_numbers:
         raise ValueError(f"{source}: atomic-number order differs from the builder template; "
                          "check seed atom ordering and sort_by_tags.")
-    if not any(np.array_equal(template.get_tags(), atoms.get_tags()) for template in matching_numbers):
+    from gdpx.structures.roles import role_arrays
+    if not any(np.array_equal(template.get_tags(), atoms.get_tags()) and
+               all(np.array_equal(role_arrays(template)[key], role_arrays(atoms)[key])
+                   for key in ('is_substrate', 'is_buffer')) for template in matching_numbers):
         raise ValueError(f"{source}: tag array differs from the builder template; "
                          "check seed tags and sort_by_tags.")
 

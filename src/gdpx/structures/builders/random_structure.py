@@ -129,6 +129,14 @@ class RandomStructureImprovedModifier(StructureModifier):
 
         self.pbc = pbc
 
+        from gdpx.structures.roles import mark_substrate
+        from gdpx.structures.tags import ensure_fragment_tags
+        if self.substrates is not None:
+            self.substrates = [a.copy() for a in self.substrates]
+            for support in self.substrates:
+                mark_substrate(support)
+                ensure_fragment_tags(support)
+
         # To compatible with GA engine
         self._substrate = None
         if self.substrates is not None:
@@ -219,6 +227,13 @@ class RandomStructureImprovedModifier(StructureModifier):
                 raise RuntimeError(f"box must be set when substrates are not given.")
             self.substrates = [Atoms("", cell=self.box, pbc=self.pbc)]
 
+        from gdpx.structures.roles import mark_substrate
+        from gdpx.structures.tags import ensure_fragment_tags
+        self.substrates = [a.copy() for a in self.substrates]
+        for support in self.substrates:
+            mark_substrate(support)
+            ensure_fragment_tags(support)
+
         # Infer chemical species may occur in structures
         bond_distance_dict = self.get_bond_distance_dict()
 
@@ -281,7 +296,11 @@ class RandomStructureImprovedModifier(StructureModifier):
         for substrate in sources:
             for fragments in self._compspec.iter_fragments():
                 atoms = substrate.copy()
-                for fragment in prepare_fragments(substrate, fragments):
+                from gdpx.structures.roles import mark_substrate
+                from gdpx.structures.tags import ensure_fragment_tags
+                mark_substrate(atoms)
+                ensure_fragment_tags(atoms)
+                for fragment in prepare_fragments(atoms, fragments):
                     atoms += fragment
                 atoms.positions[:] = 0.0
                 frames.append(atoms)

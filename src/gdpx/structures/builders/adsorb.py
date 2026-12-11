@@ -87,6 +87,15 @@ class AdsorbateInsertionModifier(StructureModifier):
 
         self.pbc = pbc
 
+        from gdpx.structures.roles import role_arrays, mark_substrate
+        from gdpx.structures.tags import ensure_fragment_tags
+        if self.substrates is not None:
+            self.substrates = [atoms.copy() for atoms in self.substrates]
+            for support in self.substrates:
+                if role_arrays(support) is None:
+                    mark_substrate(support)
+                ensure_fragment_tags(support)
+
         # To compatible with GA engine
         self._substrate = None
         if self.substrates is not None:

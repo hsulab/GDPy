@@ -1,5 +1,6 @@
 import collections
 import copy
+import numpy as np
 
 from ase import Atoms
 
@@ -58,45 +59,33 @@ def get_tags_per_species(
 
 def reassign_tags_by_species(atoms: Atoms) -> Atoms:
     """Order fragments by species and their atoms by element, preserving geometry."""
-    tags_dict = get_tags_per_species(atoms)
-
-    # Find substrate which has tag 0
-    substrate: str = ""
-    num_atoms_in_substrate: int = 0
-    for k, v in tags_dict.items():
-        num_instances = len(v)
-        # v_ = sorted(v, key=lambda x: x[0])  # Make sure we have the entry that has tag=0 at the first
-        if v[0][0] == 0:
-            assert num_instances == 1, f"`{atoms}` must have only one substrate (tag==0)."
-            substrate = k
-            num_atoms_in_substrate = len(v[0][1])  # type: ignore
-            break
-    else:
-        tag_min = atoms.get_tags().min()
-        assert tag_min > 0, f"`{atoms}` must have tags greater than 0 if no substrate (tag==0) is found."
-
-    new_tags = [0] * num_atoms_in_substrate
-    new_indices = list(range(num_atoms_in_substrate))
-
-    current_tag = 1
-    valid_keys = sorted([k for k in tags_dict.keys() if k != substrate])
-    for species in valid_keys:
-        for k, v in tags_dict[species]:  # type: ignore
-            # Builders can supply the same molecule in different atom orders
-            # (e.g. ASE's OC versus insertion's CO). Normalize within each mobile
-            # fragment so their offspring have matching numbers and tags for GA.
-            # Stable sorting retains the order of atoms of the same element.
-            new_indices.extend(sorted(v, key=lambda index: atoms.numbers[index]))
-            new_tags.extend([current_tag] * len(v))
-            current_tag += 1
-
-    new_atoms: Atoms = atoms[new_indices]  # type: ignore
-    new_atoms.set_tags(new_tags)
-
-    # Inherit info
-    new_atoms.info = copy.deepcopy(atoms.info)
-
-    return new_atoms
+    from gdpx.structures.roles import substrate_mask, persist_roles
+    from gdpx.structures.tags import allocate_tags
+    support = substrate_mask(atoms)
+    tags = atoms.get_tags()
+    # Never split a cross-role fragment when renumbering. Its substrate IDs stay.
+    held = set(tags[support])
+    active = np.flatnonzero(~support)
+    particles = []
+    for tag in set(tags[active]):
+        indices = [i for i in active if tags[i] == tag]
+        particles.append((atoms[indices].get_chemical_formula(), int(tag),
+                          sorted(indices, key=lambda i: atoms.numbers[i])))
+    particles.sort(key=lambda item: (item[0], item[1]))
+    ordered = [i for _, _, indices in particles for i in indices]
+    order = np.arange(len(atoms))
+    order[active] = ordered
+    result = atoms[order]
+    new_tags = result.get_tags()
+    free = [tag for _, tag, _ in particles if tag not in held]
+    allocated = allocate_tags(held, len(free))
+    mapping = dict(zip(free, allocated))
+    for i in np.flatnonzero(~support):
+        new_tags[i] = mapping.get(new_tags[i], new_tags[i])
+    result.set_tags(new_tags)
+    result.info = copy.deepcopy(atoms.info)
+    persist_roles(result)
+    return result
 
 
 def sort_structures_by_tags(frames: list[Atoms]) -> list[Atoms]:

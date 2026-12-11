@@ -141,13 +141,8 @@ class ReactOperator(BaseMCOperator):
         MaxwellBoltzmannDistribution(particle, temperature_K=self.temperature, rng=rng)
 
         # - add tag
-        used_tags = set(atoms.get_tags().tolist())
-        new_tag = 0
-        while new_tag in used_tags:
-            # NOTE: np.random only has randint
-            new_tag = rng.integers(self.MIN_RANDOM_TAG, self.MAX_RANDOM_TAG)
-        new_tag = int(new_tag)
-        # NOTE: ase accepts int or list as tags
+        from gdpx.structures.tags import allocate_tags
+        new_tag = int(allocate_tags(atoms.get_tags())[0])
         particle.set_tags(new_tag)
 
         return particle

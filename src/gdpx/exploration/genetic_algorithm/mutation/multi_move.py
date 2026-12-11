@@ -1,3 +1,4 @@
+from gdpx.structures.roles import operator_mask
 """Multi-particle translations using the same geometry as basin hopping."""
 import numpy as np
 from ase.constraints import FixAtoms
@@ -12,7 +13,7 @@ def particle_entries(atoms, use_tags):
     fixed = {int(i) for constraint in atoms.constraints if isinstance(constraint, FixAtoms)
              for i in constraint.get_indices()}
     tags = atoms.get_tags()
-    mobile = np.flatnonzero(tags != 0)
+    mobile = np.flatnonzero(operator_mask(atoms))
     groups = [np.flatnonzero(tags == tag) for tag in sorted(set(tags[mobile]))] if use_tags else [[i] for i in mobile]
     return [(atoms[group].get_chemical_formula(), np.asarray(group)) for group in groups
             if not fixed.intersection(group)]

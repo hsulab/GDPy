@@ -6,6 +6,7 @@ from ase.constraints import FixAtoms
 from gdpx.sampling import parse_operators
 from gdpx.exploration.genetic_algorithm.operators import instantiate_a_genetic_operator
 from gdpx.exploration.population.search_space import SearchSpace
+from gdpx.structures.roles import set_roles
 
 
 def parent():
@@ -82,7 +83,8 @@ def test_swap_caps_by_available_partners_and_respects_pairs(kind):
 def test_scopes_constraints_and_serialisation(method):
     atoms = parent()
     atoms.set_constraint(FixAtoms(indices=[0]))
-    atoms.set_tags([1,2,0,0,3,4,0,0])
+    atoms.set_tags([10,11,12,13,14,15,16,17])
+    set_roles(atoms, [False,False,True,True,False,False,True,True])
     policy = SearchSpace()
     op = parse_operators([dict(method=method, fraction=1., restraints=[])])[0][0]
     op.search_space = policy
@@ -131,7 +133,8 @@ def test_ga_scope_and_atomic_mode(method):
     atoms.set_tags([1]*4 + [2]*4)
     atoms.set_constraint(FixAtoms(indices=[0]))
     before = atoms.positions.copy()
-    atoms.set_tags([1,1,1,0,2,2,2,0])
+    atoms.set_tags([10,10,10,11,12,12,12,13])
+    set_roles(atoms, [False,False,False,True,False,False,False,True])
     policy = SearchSpace()
     op = instantiate_a_genetic_operator('mutation', dict(method=method, fraction=1.,
         restraints=[], scope='active or buffer'), dict(search_space=policy, use_tags=False))

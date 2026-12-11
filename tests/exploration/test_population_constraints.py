@@ -11,11 +11,14 @@ from gdpx.exploration.population.search_space import SearchSpace
 
 
 def substrate():
-    return Atoms('Cu2', positions=[[2, 2, 2], [2, 2, 4.5]], cell=[10]*3, pbc=True, tags=[0, 0])
+    atoms = Atoms('Cu2', positions=[[2, 2, 2], [2, 2, 4.5]], cell=[10]*3, pbc=True, tags=[10, 11])
+    from gdpx.structures.roles import mark_substrate
+    mark_substrate(atoms)
+    return atoms
 
 
 def candidate():
-    return substrate() + Atoms('Cu', positions=[[4.5, 2, 4.5]], tags=[1])
+    return substrate() + Atoms('Cu', positions=[[4.5, 2, 4.5]], tags=[12])
 
 
 def fixed(group='zbot 1'):
@@ -190,7 +193,9 @@ def test_saved_candidates_are_verified_on_restart(tmp_path):
     policy.bind_directory(tmp_path)
     atoms = candidate()
     atoms.positions[0, 2] += .1
-    connect(tmp_path/'candidates.db').write(atoms)
+    from gdpx.structures.roles import persist_roles
+    persist_roles(atoms)
+    connect(tmp_path/'candidates.db').write(atoms, data=atoms.info['data'])
     with pytest.raises(ValueError, match='Restored candidate.*moved'):
         policy.bind_directory(tmp_path)
 

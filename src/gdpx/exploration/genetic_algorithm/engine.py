@@ -922,29 +922,14 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
             self.da = existing
             return
 
-        # For all targets, we must have tags to infer num_atoms_substrate.
-        # Thus, we can have a crystal substrate and include part of its atoms
-        # for further crossover and mutation.
+        # The substrate includes both environ and buffer, independent of tags.
         substrate = self.generator._substrate
         num_atoms = len(substrate)
 
-        tags = substrate.get_tags()
-        if tags.shape[0] == 0:
-            num_atoms_substrate = num_atoms
-        else:
-            substrate_atomic_indices = [i for i in range(num_atoms) if tags[i] == 0]
-            if sorted(substrate_atomic_indices) == list(
-                range(
-                    min(substrate_atomic_indices),
-                    max(substrate_atomic_indices) + 1,
-                )
-            ):
-                ...
-            else:
-                raise Exception("The atoms (tag == 0) in the substrate must be consecutive.")
-            num_atoms_substrate = len(substrate_atomic_indices)
-
-        canonicalised_substrate = substrate[:num_atoms_substrate]
+        from gdpx.structures.roles import substrate_mask
+        support = substrate_mask(substrate)
+        num_atoms_substrate = int(support.sum())
+        canonicalised_substrate = substrate[support]
 
         # Initialise database
         da = GODB(self.db_path)

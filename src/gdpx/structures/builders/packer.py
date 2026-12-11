@@ -110,8 +110,9 @@ class PackerBuilder(StructureModifier):
             molecules.extend([copy.deepcopy(m) for i in range(n)])
 
         # TODO: check and overwrite tags
-        for i, atoms in enumerate(molecules):
-            atoms.set_tags(i)
+        from gdpx.structures.tags import allocate_tags
+        for tag, atoms in zip(allocate_tags(count=len(molecules)), molecules):
+            atoms.set_tags(tag)
 
         n_molecules = len(molecules)
 

@@ -8,7 +8,7 @@ from ase.data import covalent_radii
 def normalise_restraints(value=None):
     """Use geometric defaults unless an explicit empty list disables checks."""
     if value is None:
-        value = [dict(name='geometric')]
+        value = [dict(name='close_atomic_contact'), dict(name='geometric')]
     if not isinstance(value, list):
         raise ValueError('restraints must be a list.')
     result = []
@@ -22,10 +22,20 @@ def normalise_restraints(value=None):
             spec.pop('type')
             result.append(dict(name=kind, **spec))
             continue
-        if not isinstance(item, Mapping) or item.get('name') != 'geometric':
+        if not isinstance(item, Mapping) or item.get('name') not in {'geometric', 'close_atomic_contact'}:
             raise ValueError('Unknown proposal restraint; supported name: geometric.')
-        if item.keys() - {'name', 'covalent_ratio', 'allow_isolated'}:
+        if item.keys() - {'name', 'covalent_ratio', 'allow_isolated', 'scope'}:
             raise ValueError('geometric accepts covalent_ratio and allow_isolated.')
+        scope = item.get('scope', 'inherit')
+        if not isinstance(scope, str) or not scope.strip():
+            raise ValueError('Restraint scope must be a group expression or inherit.')
+        if item['name'] == 'close_atomic_contact':
+            if 'allow_isolated' in item:
+                raise ValueError('close_atomic_contact accepts covalent_ratio and scope.')
+            from gdpx.structures.geometry.fragments import positive_number
+            ratio = positive_number(item.get('covalent_ratio', 0.6), 'covalent_ratio')
+            result.append(dict(name='close_atomic_contact', covalent_ratio=ratio, scope=scope))
+            continue
         from gdpx.structures.geometry.bond_change import _bounds
         ratio = _bounds(item.get('covalent_ratio', [0.8, 2.0]), 'covalent_ratio')
         if not 0 <= ratio[0] < ratio[1]:
@@ -33,7 +43,7 @@ def normalise_restraints(value=None):
         isolated = item.get('allow_isolated', False)
         if not isinstance(isolated, bool):
             raise ValueError('allow_isolated must be a boolean.')
-        result.append(dict(name='geometric', covalent_ratio=ratio, allow_isolated=isolated))
+        result.append(dict(name='geometric', covalent_ratio=ratio, allow_isolated=isolated, scope=scope))
     return result
 
 
@@ -43,17 +53,29 @@ def validate_restraints(atoms, restraints, indices=None, use_fragments=True):
         return True
     indices = list(range(len(atoms))) if indices is None else list(indices)
     tags = atoms.get_tags() if use_fragments else np.zeros(len(atoms), int)
-    groups = {tuple(np.flatnonzero(tags == tags[i])) if tags[i] > 0 else (int(i),) for i in indices}
     distances = atoms.get_all_distances(mic=True)
     radii = covalent_radii[atoms.numbers]
     for restraint in restraints:
-        if restraint['name'] != 'geometric':
+        if restraint['name'] not in {'geometric', 'close_atomic_contact'}:
             from gdpx.structures.geometry.restraints import parse_restraints, evaluate_restraints
             spec = dict(restraint)
             spec['type'] = spec.pop('name')
             if not evaluate_restraints(atoms, parse_restraints([spec])):
                 return False
             continue
+        scope = restraint.get('scope', 'inherit')
+        if scope == 'inherit':
+            selected = indices
+        else:
+            from gdpx.structures.groups import evaluate_group_expression
+            selected = evaluate_group_expression(atoms, scope)
+        if restraint['name'] == 'close_atomic_contact':
+            for i in selected:
+                others = [j for j in range(len(atoms)) if j != i]
+                if np.any(distances[i, others] < restraint['covalent_ratio'] * (radii[i] + radii[others])):
+                    return False
+            continue
+        groups = {tuple(np.flatnonzero(tags == tags[i])) if use_fragments else (int(i),) for i in selected}
         lo, hi = restraint['covalent_ratio']
         for group in groups:
             others = sorted(set(range(len(atoms))) - set(group))

@@ -1,3 +1,4 @@
+from gdpx.structures.roles import operator_mask
 import copy
 import functools
 import itertools
@@ -65,7 +66,7 @@ class ClusterRattleMutation(OffspringCreator):
         mutant = copy.deepcopy(atoms)
 
         # Find clusters by graph theory
-        group_indices = [i for i, tag in enumerate(mutant.get_tags()) if tag > 0]
+        group_indices = np.flatnonzero(operator_mask(mutant)).tolist()
         num_group_atoms = len(group_indices)
         # assert num_group_atoms > 0, "No tagged atoms found for cluster rattle mutation."
 

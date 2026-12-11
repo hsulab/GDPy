@@ -102,6 +102,17 @@ class BaseMCOperator(abc.ABC):
         selected = search_space.select(atoms, self.group, movable=True) if search_space is not None else None
         original_tags = set(atoms.get_tags()) if search_space is not None else set()
         proposal = MoveProposal(atoms)
+        if search_space is not None:
+            proposal.set_info('data', copy.deepcopy(atoms.info.get('data', {})))
+            from gdpx.structures.roles import substrate_mask
+            support_indices = np.flatnonzero(substrate_mask(atoms))
+            support_numbers = atoms.numbers[support_indices].copy()
+            if 'exchange' in self.name and selected is not None:
+                if any(substrate_mask(atoms)[selected]):
+                    proposal.valid = False
+                    proposal.diagnostic = 'Substrate insertion/deletion is unsupported'
+                    proposal.rollback()
+                    return proposal
         before_positions = atoms.positions.copy() if self.restraints else None
         before_numbers = atoms.numbers.copy() if self.restraints else None
         try:
@@ -110,29 +121,24 @@ class BaseMCOperator(abc.ABC):
             attempt._state = {}
             attempt._atoms = None
             attempt._transaction = proposal
-            temporary_tags = []
             atomic_mode = selected is not None and not getattr(self, "use_fragments", True)
-            if selected is not None and not atomic_mode:
-                # Zero-tag buffer atoms need independent temporary identities for
-                # fragment-based proposal machinery. Restore their public tags below.
-                zero = [i for i in selected if atoms.get_tags()[i] == 0]
-                if zero:
-                    proposal.watch(zero, names=("tags",))
-                    first = max(original_tags, default=0) + 1
-                    temporary_tags = list(range(first, first + len(zero)))
-                    atoms.arrays["tags"][zero] = temporary_tags
             if atomic_mode:
                 # Geometry operators can reuse particle selection with one temporary
                 # identity per atom; persistent chemical identities stay untouched.
                 saved_tags = atoms.arrays.get("tags")
-                atoms.arrays["tags"] = np.arange(1, len(atoms) + 1)
+                if saved_tags is not None:
+                    proposal.watch(np.arange(len(atoms)), names=('tags',))
+                from gdpx.structures.tags import allocate_tags
+                temporary = allocate_tags(atoms.get_tags(), len(atoms))
+                tag_map = dict(zip(temporary, saved_tags)) if saved_tags is not None else {}
+                atoms.arrays["tags"] = temporary
                 try:
                     trial = attempt._propose(atoms, rng)
                 finally:
                     if saved_tags is None:
                         atoms.arrays.pop("tags", None)
                     else:
-                        atoms.arrays["tags"] = saved_tags
+                        atoms.arrays["tags"] = np.array([tag_map.get(tag, tag) for tag in atoms.get_tags()], dtype=int)
             else:
                 trial = attempt._propose(atoms, rng)
             if trial is not None and self.restraints:
@@ -142,23 +148,17 @@ class BaseMCOperator(abc.ABC):
                     changed.update(range(len(before_positions), len(atoms)))
                 else:
                     changed = np.flatnonzero(np.any(atoms.positions != before_positions, axis=1) | (atoms.numbers != before_numbers))
-                if not validate_restraints(atoms, self.restraints, changed, use_fragments=not atomic_mode):
+                if not validate_restraints(atoms, self.restraints, search_space.select(atoms, self.group) if search_space is not None else changed, use_fragments=not atomic_mode):
                     trial = None
                     attempt._extra_info = 'Restraint_Failed'
-            if trial is not None and search_space is not None and not atomic_mode:
-                from gdpx.exploration.population.search_space import membership
-                for tag in temporary_tags:
-                    atoms.arrays["tags"][atoms.get_tags() == tag] = 0
-                # ASE extends role arrays with zeros for inserted atoms.
-                new = np.flatnonzero(~np.isin(atoms.get_tags(), list(original_tags | set(temporary_tags))))
-                if self.name in {"bond_break", "bond_form"}:
-                    new = np.array([], dtype=int)
-                if len(new):
-                    proposal.watch(new, names=("gdpx_active",))
-                    atoms.arrays["gdpx_active"][new] = True
-                data = copy.deepcopy(atoms.info.get("data", {}))
-                data["search_space"] = {k: v.tolist() for k, v in membership(atoms).items()}
-                proposal.set_info("data", data)
+            if trial is not None and search_space is not None:
+                from gdpx.structures.roles import persist_roles, substrate_mask
+                # ASE appends False to boolean role arrays for newly inserted atoms.
+                persist_roles(atoms)
+                support_after = np.flatnonzero(substrate_mask(atoms))
+                if not np.array_equal(support_indices, support_after) or not np.array_equal(atoms.numbers[support_after], support_numbers):
+                    trial = None
+                    attempt._extra_info = 'Substrate identity/order changed'
             proposal.diagnostic = getattr(attempt, "_extra_info", "-")
             if trial is None:
                 proposal.valid = False

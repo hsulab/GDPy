@@ -11,11 +11,13 @@ from gdpx.exploration.population.comparators import create_population_comparator
 from gdpx.exploration.population.operators import bind_genetic_group
 from gdpx.exploration.genetic_algorithm.mutation.multi_move import MultiMoveMutation
 from gdpx.structures.groups import evaluate_group_expression
+from gdpx.structures.roles import set_roles
+from gdpx.structures.tags import migrate_legacy_tags
 
 
 def atoms():
-    return Atoms('Cu3', positions=[[0, 0, 0], [4, 0, 0], [8, 0, 0]],
-                 cell=[20, 20, 20], tags=[0, 0, 1])
+    return migrate_legacy_tags(Atoms('Cu3', positions=[[0, 0, 0], [4, 0, 0], [8, 0, 0]],
+                 cell=[20, 20, 20], tags=[0, 0, 1]))
 
 
 def runtime(constraint=None):
@@ -32,7 +34,7 @@ def test_compatibility_defaults_and_no_tags():
     assert policy.select(a, 'buffer') == []
     assert policy.select(a, 'environ') == [0, 1]
     b = Atoms('Cu2')
-    assert policy.select(b) == []
+    assert policy.select(b) == [0, 1]
     assert not b.has('tags')
     assert policy.select(b, 'buffer') == []
 
@@ -118,7 +120,7 @@ def test_ga_mutation_respects_group_and_preserves_tags(group, changed):
     child, _ = op.get_new_individual([parent])
     assert child is not None
     assert np.flatnonzero(np.any(child.positions != before.positions, axis=1)).tolist() == changed
-    assert child.get_tags().tolist() == [0, 0, 1]
+    assert child.get_tags().tolist() == [10, 10, 11]
     assert policy.select(child, 'buffer') == []
     np.testing.assert_array_equal(parent.positions, before.positions)
     np.testing.assert_array_equal(parent.get_tags(), before.get_tags())
@@ -137,7 +139,7 @@ def test_bh_rattle_respects_group_and_rollback(group, changed):
     proposal = op.propose(parent, np.random.default_rng(2))
     assert proposal.valid
     assert np.flatnonzero(np.any(parent.positions != before.positions, axis=1)).tolist() == changed
-    assert parent.get_tags().tolist() == [0, 0, 1]
+    assert parent.get_tags().tolist() == [10, 10, 11]
     proposal.rollback()
     np.testing.assert_array_equal(parent.positions, before.positions)
     np.testing.assert_array_equal(parent.get_tags(), before.get_tags())
@@ -153,14 +155,14 @@ def test_population_search_preserves_roles_through_generation_and_restart(tmp_pa
     config = yaml.safe_load((root / method / 'cu8.yaml').read_text())
     config['system']['initial'] = {'total_size': 2, 'builder_allocations': [{'builder': 'init', 'size': 2}]}
     config['system']['generation']['total_size'] = 1
-    config['system']['search_space'] = {'active': 'not tag 0'}
+    config['system']['search_space'] = {'active': 'not is_substrate'}
     config['strategy']['convergence'] = {'generation': 1}
     config['strategy']['use_archive'] = False
     if method == 'genetic_algorithm':
         config['strategy']['reproduction']['size'] = 1
     else:
         config['strategy']['steps_per_chain'] = 1
-    rt = runtime("tag 1")
+    rt = runtime("tag 10")
     rt['executor']['parameters']['stop']['steps'] = 100
 
     def construct():
@@ -205,8 +207,8 @@ def test_bh_exchange_assigns_new_atoms_active_and_rolls_back_roles():
         if proposal.valid:
             if len(parent) > 3:
                 inserted = True
-                assert parent.arrays['gdpx_active'][-1]
-                assert not parent.arrays['gdpx_buffer'][-1]
+                assert not parent.arrays['is_substrate'][-1]
+                assert not parent.arrays['is_buffer'][-1]
             proposal.rollback()
         for key, expected in original.items():
             np.testing.assert_array_equal(parent.arrays[key], expected)
@@ -219,13 +221,14 @@ def test_ga_crossover_preserves_excluded_atoms_and_fragment_tags(group):
     from gdpx.structures.geometry.ga import closest_distances_generator
     first = Atoms('CuOCuO', positions=[[1, 1, 0], [2, 2, 4], [4, 4, 0], [4, 2, 4]],
                   tags=[0, 1, 0, 2], cell=[12, 12, 20], pbc=True)
+    first = migrate_legacy_tags(first)
     second = first.copy()
     second.positions[[1, 3], 1] += 1
     first.info['confid'], second.info['confid'] = 1, 2
     policy = SearchSpace()
     policy.bind_runtime(runtime('index 0'))
     operator = PeriodicCutAndSpliceCrossover(
-        slab=first[first.get_tags() == 0], use_tags=True,
+        slab=first[first.arrays['is_substrate']], use_tags=True,
         blmin=closest_distances_generator(first.numbers, .3), rng=np.random.default_rng(42))
     bind_genetic_group(operator, policy, group)
     child, _ = operator.get_new_individual([first, second])
@@ -237,22 +240,21 @@ def test_ga_crossover_preserves_excluded_atoms_and_fragment_tags(group):
     assert policy.select(child, 'buffer') == []
 
 
-@pytest.mark.parametrize('definition', [{}, {'buffer': None}])
+@pytest.mark.parametrize('definition', [{}, {'buffer': 'is_substrate and is_buffer'}])
 def test_default_environment_is_tag_zero_and_membership_stays_fixed(definition):
     policy = SearchSpace(definition)
     frame = atoms()
     assert policy.select(frame, 'buffer') == []
     assert policy.select(frame, 'environ') == [0, 1]
     frame.set_tags([1, 2, 0])
-    with pytest.raises(ValueError, match='fixed tag-based'):
-        policy.resolve(frame)
+    assert policy.select(frame) == [2]
 
 
 def test_custom_roles_are_rejected():
     for definition in [{'active': 'index 2'}, {'buffer': 'index 1'}, {'environ': 'index 0'}]:
         with pytest.raises(ValueError, match='fixed'):
             SearchSpace(definition)
-    policy = SearchSpace({'active': 'not tag 0', 'buffer': None, 'environ': 'tag 0'})
+    policy = SearchSpace({'active': 'not is_substrate', 'buffer': 'is_substrate and is_buffer', 'environ': 'is_substrate and not is_buffer'})
     assert policy.select(atoms()) == [2]
 
 
@@ -260,8 +262,8 @@ def test_restored_membership_cannot_overlap():
     frame = atoms()
     policy = SearchSpace()
     policy.resolve(frame)
-    frame.arrays['gdpx_buffer'][2] = True
-    with pytest.raises(ValueError, match='fixed tag-based'):
+    frame.arrays['is_buffer'][2] = True
+    with pytest.raises(ValueError, match='subset'):
         policy.resolve(frame)
 
 

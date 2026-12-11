@@ -21,7 +21,7 @@ def definition(seed):
 
 def water():
     atoms = molecule('H2O')[[1, 2, 0]]
-    atoms.set_tags([1, 1, 1])
+    atoms.set_tags([10, 10, 10])
     atoms.set_cell([12] * 3)
     return atoms
 
@@ -37,7 +37,7 @@ def initialise(config):
     ('element', 'atomic numbers/counts'),
     ('count', 'atomic numbers/counts'),
     ('tags', 'particle tags'),
-    ('missing_tags', 'explicit ASE tags'),
+    ('missing_tags', 'reserved'),
     ('pbc', 'periodic boundary conditions'),
     ('cell', 'cell conflicts'),
 ])
@@ -48,7 +48,7 @@ def test_incompatible_seed_fails_during_initialisation(problem, match):
     elif problem == 'count':
         del seed[-1]
     elif problem == 'tags':
-        seed.set_tags([1, 2, 3])
+        seed.set_tags([10, 11, 12])
     elif problem == 'missing_tags':
         del seed.arrays['tags']
     elif problem == 'pbc':
@@ -88,7 +88,7 @@ def test_checks_all_seeds_even_beyond_allocation():
 
 def test_variable_composition_accepts_other_allowed_count():
     seed = water() + water()
-    seed.set_tags([1, 1, 1, 2, 2, 2])
+    seed.set_tags([10, 10, 10, 11, 11, 11])
     config = definition(seed)
     config['search_space']['composition'] = {'H2O': '1:2'}
     initialise(config)
@@ -96,7 +96,7 @@ def test_variable_composition_accepts_other_allowed_count():
 
 def test_atomic_particles_still_require_matching_builder_tags():
     seed = water()
-    seed.set_tags([1, 2, 3])
+    seed.set_tags([10, 11, 12])
     config = definition(seed)
     config['search_space']['particles']['kind'] = 'atom'
     with pytest.raises(ValueError, match='tag array'):
@@ -104,13 +104,17 @@ def test_atomic_particles_still_require_matching_builder_tags():
 
 
 def test_supported_seed_checks_support_tags():
-    support = Atoms('Cu', positions=[[0, 0, 0]], cell=[12] * 3, tags=[0])
-    seed = support + water()
+    support = Atoms('Cu', positions=[[0, 0, 0]], cell=[12] * 3, tags=[10])
+    from gdpx.structures.roles import mark_substrate
+    mark_substrate(support)
+    molecule_seed = water()
+    molecule_seed.set_tags(11)
+    seed = support + molecule_seed
     config = definition(seed)
     config['search_space']['substrate'] = support
     initialise(config)
     config['builders']['seeds']['frames'][0].set_tags([2, 9, 9, 9])
-    with pytest.raises(ValueError, match='particle tags'):
+    with pytest.raises(ValueError, match='reserved'):
         initialise(config)
 
 
@@ -182,14 +186,14 @@ def test_same_composition_with_different_layout_is_rejected(change, match):
     if change == 'order':
         seed = seed[[2, 0, 1]]
     else:
-        seed.set_tags([9, 9, 9])
+        seed.set_tags([19, 19, 19])
     with pytest.raises(ValueError, match=match):
         initialise(definition(seed))
 
 
 def test_unsorted_builder_layout_is_respected():
     seed = molecule('H2O')
-    seed.set_tags([2, 2, 2])
+    seed.set_tags([10, 10, 10])
     config = definition(seed)
     config['builders']['random']['sort_by_tags'] = False
     initialise(config)

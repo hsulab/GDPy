@@ -56,14 +56,12 @@ class ConstructionSpace:
             if len(frames) != 1:
                 raise ValueError('search_space.substrate must contain exactly one structure.')
             self.substrate = frames[0].copy()
-            nonzero = np.flatnonzero(self.substrate.get_tags() != 0)
-            if len(nonzero):
-                raise ValueError(f'search_space.substrate contains nonzero tags at atom indices {nonzero.tolist()}. '
-                                 'Remove the tags or set all substrate tags to zero.')
+            from gdpx.structures.roles import mark_substrate
+            from gdpx.structures.tags import ensure_fragment_tags
+            mark_substrate(self.substrate)
+            ensure_fragment_tags(self.substrate)
             reconcile_cell(self.substrate, self.cell_spec, periodic)
             self.substrate.set_pbc(periodic)
-            if not self.substrate.has('tags'):
-                self.substrate.set_tags(np.zeros(len(self.substrate), int))
 
     def builder_config(self, config):
         config = copy.deepcopy(config)
@@ -93,6 +91,29 @@ class ConstructionSpace:
         if spec is None and self.substrate is not None:
             spec = self.substrate.cell.array
         reconcile_cell(atoms, spec, self.periodic)
+        from gdpx.structures.roles import role_arrays, set_roles
+        from gdpx.structures.tags import validate_fragment_tags
+        validate_fragment_tags(atoms)
+        roles = role_arrays(atoms)
+        size = len(self.substrate) if self.substrate is not None else 0
+        if roles is None:
+            if size:
+                raise ValueError('Supported seeds require explicit is_substrate and is_buffer arrays; migrate old seeds explicitly.')
+            set_roles(atoms, np.zeros(len(atoms), bool))
+        self.validate_substrate(atoms)
+
+    def validate_substrate(self, atoms):
+        from gdpx.structures.roles import role_arrays
+        roles = role_arrays(atoms)
+        if roles is None:
+            raise ValueError('Candidate is missing substrate/buffer membership.')
+        if self.substrate is not None:
+            size = len(self.substrate)
+            if (len(atoms) < size or not np.array_equal(atoms.numbers[:size], self.substrate.numbers)
+                    or not np.array_equal(roles['is_substrate'], np.arange(len(atoms)) < size)
+                    or not np.array_equal(roles['is_buffer'][:size], self.substrate.arrays['is_buffer'])
+                    or np.any(roles['is_buffer'][size:])):
+                raise ValueError('Candidate changed substrate identity, order, or buffer membership.')
 
     def search_reference(self, builders, fallback, seed):
         """Supply GA geometry from the search definition, independent of builder choice."""

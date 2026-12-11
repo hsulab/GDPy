@@ -55,9 +55,10 @@ class GlobalOptimisationDatabase:
                 "Data dictionary must contain 'generation_size', 'initial_population_size', and 'num_atoms_substrate' keys."
             )
 
+        persist_membership(substrate)
         self.connection.write(
             substrate,
-            data=data,
+            data=dict(data, **substrate.info.get('data', {})),
             substrate=True,
         )
 

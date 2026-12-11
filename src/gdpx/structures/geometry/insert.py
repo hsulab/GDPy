@@ -17,12 +17,16 @@ from .spatial import check_atomic_distances, check_pair_distances
 
 def prepare_fragments(substrate: Atoms, fragments: List[Atoms]) -> List[Atoms]:
     """Copy fragments into insertion order and assign their output tags."""
-    tag = int(max(substrate.get_tags(), default=1))
+    from gdpx.structures.tags import allocate_tags
+    tag = int(allocate_tags(substrate.get_tags())[0]) - 1
     prepared = []
     for fragment in sorted(fragments, key=lambda atoms: atoms.get_chemical_formula()):
         fragment = fragment.copy()
         tag += 1
         fragment.set_tags(tag)
+        if 'is_substrate' in substrate.arrays:
+            from gdpx.structures.roles import set_roles
+            set_roles(fragment, np.zeros(len(fragment), bool))
         prepared.append(fragment)
     return prepared
 
@@ -143,9 +147,9 @@ def insert_fragments_at_once(
     tags = atoms.get_tags()
     if tags.shape[0] == 0:
         # Start from 1 as 0 is reserved for the substrate
-        start_tag = 1
+        start_tag = 9
     else:
-        start_tag = int(tags.max())
+        start_tag = max(9, int(tags.max()))
 
     # Sort fragments by chemical formulae alphabetically
     fragments = sorted(fragments, key=lambda a: a.get_chemical_formula())

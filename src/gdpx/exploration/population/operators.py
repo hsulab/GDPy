@@ -5,6 +5,8 @@ import functools
 import numpy as np
 
 from .search_space import ROLES, set_membership
+from gdpx.structures.roles import set_roles, substrate_mask
+from gdpx.structures.tags import allocate_tags
 
 
 def bind_genetic_group(operator, policy, group=None):
@@ -20,24 +22,28 @@ def bind_genetic_group(operator, policy, group=None):
             if not selected:
                 return None, 'mutation: empty search group'
             selected_set = set(selected)
-            rest = [i for i in range(len(parent)) if i not in selected_set]
             tags = parent.get_tags()
             if getattr(operator, 'use_tags', False):
-                for tag in set(tags[selected]) - {0}:
-                    indices = set(np.flatnonzero(tags == tag))
-                    if not indices <= selected_set:
-                        raise ValueError('Operator group splits a tagged fragment; select the complete fragment.')
+                selected_set = {i for i in selected if set(np.flatnonzero(tags == tags[i])) <= selected_set}
+                selected = sorted(selected_set)
+                if not selected:
+                    return None, 'mutation: no complete movable fragment in scope'
+            if operator.__class__.__name__ in {'ExchangeMutation'} and any(groups['buffer'][selected]):
+                return None, 'mutation: substrate insertion/deletion is unsupported'
+            rest = [i for i in range(len(parent)) if i not in selected_set]
             order = rest + selected
             candidate = parent[order]
             candidate.info = copy.deepcopy(parent.info)
             temporary = tags[order].copy()
-            temporary[:len(rest)] = 0
+            candidate.set_array('_gdpx_selected', np.arange(len(candidate)) >= len(rest))
+            # Kernels using group expressions see only the selected work set as active.
+            set_roles(candidate, np.arange(len(candidate)) < len(rest))
             tag_map = {}
             role_map = {}
-            next_tag = max(0, int(tags.max())) + 1
+            next_tag = int(allocate_tags(tags)[0])
             for offset, index in enumerate(selected, len(rest)):
                 tag = int(tags[index])
-                if tag == 0:
+                if not getattr(operator, "use_tags", False):
                     tag = next_tag
                     next_tag += 1
                     temporary[offset] = tag
@@ -59,8 +65,8 @@ def bind_genetic_group(operator, policy, group=None):
         if child is None:
             return child, description
         tags = child.get_tags()
-        excluded = np.flatnonzero(tags == 0)
-        if len(excluded) != len(rest):
+        excluded = np.arange(len(rest))
+        if len(child) < len(rest):
             raise ValueError('Genetic operator changed atoms outside its selected group.')
         child.positions[excluded] = parents[0].positions[rest]
         child.numbers[excluded] = parents[0].numbers[rest]
@@ -71,14 +77,14 @@ def bind_genetic_group(operator, policy, group=None):
         restored_tags[excluded] = parents[0].get_tags()[rest]
         reserved = set(parents[0].get_tags()[rest]) | set(tag_map.values())
         fresh_tags = {}
-        for tag in set(tags) - {0} - set(tag_map):
+        for tag in set(tags[len(rest):]) - set(tag_map):
             fresh = int(tag)
-            if fresh in reserved:
-                fresh = max(reserved | set(map(int, tags))) + 1
+            if fresh in reserved or fresh < 10:
+                fresh = int(allocate_tags(reserved | set(map(int, tags)))[0])
             fresh_tags[int(tag)] = fresh
             reserved.add(fresh)
         for i, tag in enumerate(tags):
-            if tag == 0:
+            if i < len(rest):
                 continue
             restored_tags[i] = tag_map.get(int(tag), fresh_tags.get(int(tag), int(tag)))
             for role in ROLES:
@@ -87,7 +93,7 @@ def bind_genetic_group(operator, policy, group=None):
         blmin = getattr(operator, 'blmin', None)
         if blmin and len(excluded) and len(child) > len(excluded):
             from gdpx.structures.geometry.ga import atoms_too_close_two_sets
-            selected_child = [i for i, tag in enumerate(tags) if tag != 0]
+            selected_child = list(range(len(rest), len(child)))
             if atoms_too_close_two_sets(child[excluded], child[selected_child], blmin):
                 return None, description
         set_membership(child, output)
@@ -97,6 +103,12 @@ def bind_genetic_group(operator, policy, group=None):
             child = child[np.argsort(order)]
             child.info = info
             set_membership(child, groups)
+        child.arrays.pop('_gdpx_selected', None)
+        support = np.flatnonzero(substrate_mask(parents[0]))
+        if len(support):
+            actual = np.flatnonzero(substrate_mask(child))
+            if not np.array_equal(actual, support) or not np.array_equal(child.numbers[actual], parents[0].numbers[support]):
+                return None, description + ' substrate identity/order changed'
         return child, description
 
     operator.get_new_individual = generate

@@ -246,8 +246,8 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
                         validate_candidate(accepted, 'BH proposal')
                     proposal.set_info("confid", index)
                     entry["tags"] = accepted.get_tags()
-                    from ..population.search_space import membership
-                    entry["search_space"] = membership(accepted)
+                    from gdpx.structures.roles import role_arrays
+                    entry["search_space"] = role_arrays(accepted)
                     save_structure(staging / f"trial-{index:06d}.json", accepted)
                     trials.append(accepted)
                 data = dict(version=5, entries=entries, rng=copy.deepcopy(rng.bit_generator.state),
@@ -284,8 +284,11 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
                 trial.set_constraint(atoms[index].constraints)
             trial.set_tags(entry["tags"])
             if entry.get("search_space") is not None:
-                from ..population.search_space import set_membership
-                set_membership(trial, entry["search_space"])
+                from gdpx.structures.roles import set_roles
+                roles = entry['search_space']
+                if 'is_substrate' not in roles:
+                    raise ValueError('Legacy BH roles; migrate seeds and start a new search directory.')
+                set_roles(trial, roles['is_substrate'], roles['is_buffer'])
             if validate_candidate is not None:
                 validate_candidate(trial, 'BH relaxed proposal', calculation_result=True)
             trial.info.pop("bond_change", None)

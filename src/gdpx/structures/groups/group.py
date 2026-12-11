@@ -150,7 +150,7 @@ def preprocess_group_expression(grp_expr: str) -> tuple[str, list[functools.part
     while position < len(tokens):
         token = tokens[position]
         position += 1
-        if token in boundaries or token in {"active", "buffer", "environ"}:
+        if token in boundaries or token in {"active", "buffer", "environ", "is_substrate", "is_buffer", "is_environ", "all"}:
             compiled.append(token)
             continue
         if token not in SUPPORTED_GROUP_FUNCTIONS:
@@ -186,13 +186,16 @@ def evaluate_group_expression(atoms: Atoms, grp_expr: Optional[str] = None) -> l
                     result = result.union(_eval(value))
                 return result
         elif isinstance(node, ast.Name):
-            if node.id in {"active", "buffer", "environ"}:
-                array = atoms.arrays.get("gdpx_" + node.id)
-                if array is None:
-                    array = atoms.info.get("data", {}).get("search_space", {}).get(node.id)
-                if array is None or len(array) != len(atoms):
-                    raise ValueError(f"Named group {node.id} requires resolved system.search_space membership.")
-                return set(np.flatnonzero(array).tolist())
+            if node.id in {"active", "buffer", "environ", "is_substrate", "is_buffer", "is_environ", "all"}:
+                if node.id == 'all':
+                    return set(range(len(atoms)))
+                from gdpx.structures.roles import role_arrays, membership
+                values = role_arrays(atoms)
+                if values is None:
+                    raise ValueError(f'Group {node.id} requires is_substrate and is_buffer arrays.')
+                values.update(membership(atoms))
+                values['is_environ'] = values['environ']
+                return set(np.flatnonzero(values[node.id]).tolist())
             match = re.fullmatch(r"group_(\d+)", node.id)
             if match is None or int(match[1]) >= len(grp_funcs):
                 raise ValueError(f"Unknown group name: {node.id}")

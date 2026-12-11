@@ -69,7 +69,7 @@ def instantiate_a_genetic_operator(
     if "rng" in op_params:
         raise ValueError("Operator RNGs are managed by the GA engine; remove the 'rng' option.")
     if "n_top" in op_params:
-        raise ValueError("n_top is removed from GA configuration; mobile atoms have tag != 0.")
+        raise ValueError("n_top is removed from GA configuration; mobile atoms are selected by search-space roles.")
     if "scope" in op_params:
         scope = op_params.pop("scope")
         if not isinstance(scope, str) or not scope.strip():
@@ -116,7 +116,7 @@ def instantiate_a_genetic_operator(
         if k in init_args:
             op_params.update(**{k: v})
     if search_space is not None and "group" in sig.parameters:
-        op_params["group"] = "not tag 0"
+        op_params["group"] = "active"
     op = op_cls(**op_params)
     if search_space is not None:
         from ..population.operators import bind_genetic_group

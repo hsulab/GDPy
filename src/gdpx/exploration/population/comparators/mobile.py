@@ -27,7 +27,7 @@ class MobileComparator(BaseComparator):
         else:
             selected = set(evaluate_group_expression(atoms, self.group_expression))
             tags = atoms.get_tags() if atoms.has("tags") else np.ones(len(atoms), dtype=int)
-            indices = [i for i, tag in enumerate(tags) if tag != 0 and i in selected]
+            indices = [i for i, tag in enumerate(tags) if i in selected]
         if not indices:
             raise ValueError("Population comparison selected no mobile atoms in its search-space group.")
         candidate = atoms[indices]

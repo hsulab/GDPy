@@ -28,16 +28,15 @@ class PopulationConstraints:
             return
         if substrate is None:
             raise ValueError('search_space.constraints requires search_space.substrate.')
-        if np.any(substrate.get_tags() != 0):
-            raise ValueError('A constrained substrate must use tag 0 for all its atoms.')
-        from .search_space import set_membership
-        set_membership(self.substrate, dict(active=np.zeros(len(substrate), bool),
-                                            buffer=np.zeros(len(substrate), bool)))
+        from gdpx.structures.roles import mark_substrate
+        mark_substrate(self.substrate)
         selected = set()
         for group in groups:
             indices = evaluate_group_expression(self.substrate, group)
             if not indices or any(i < 0 or i >= len(substrate) for i in indices):
                 raise ValueError('fix_atoms.group must select atoms within the supplied substrate.')
+            if np.any(self.substrate.arrays['is_buffer'][indices]):
+                raise ValueError('search_space.constraints may freeze only environ, not buffer atoms.')
             selected.update(indices)
         self.indices = sorted(selected)
         if not np.isfinite(substrate.positions).all():
@@ -49,9 +48,12 @@ class PopulationConstraints:
             return
         reference = self.substrate
         size = len(reference)
-        if (len(atoms) < size or not np.array_equal(atoms.numbers[:size], reference.numbers)
-                or np.any(atoms.get_tags()[:size] != 0) or np.any(atoms.get_tags()[size:] == 0)):
-            raise ValueError(f'{source}: constrained substrate atom order, identity, or tags changed.')
+        from gdpx.structures.roles import role_arrays
+        roles = role_arrays(atoms)
+        if (roles is None or len(atoms) < size or not np.array_equal(atoms.numbers[:size], reference.numbers)
+                or not np.array_equal(roles['is_substrate'], np.arange(len(atoms)) < size)
+                or not np.array_equal(roles['is_buffer'][:size], reference.arrays['is_buffer'])):
+            raise ValueError(f'{source}: constrained substrate atom order, identity, or membership changed.')
         if not template:
             if not np.array_equal(atoms.pbc, reference.pbc) or not np.allclose(atoms.cell, reference.cell, atol=1e-7, rtol=1e-7):
                 raise ValueError(f'{source}: constrained substrate cell or periodicity changed.')
@@ -94,7 +96,7 @@ class PopulationConstraints:
         path = directory / 'population_constraints.json'
         snapshot = None
         if self.indices:
-            snapshot = dict(version=1, settings=self.settings, indices=self.indices,
+            snapshot = dict(version=2, buffer=self.substrate.arrays['is_buffer'].tolist(), settings=self.settings, indices=self.indices,
                             numbers=self.substrate.numbers.tolist(),
                             positions=self.substrate.positions[self.indices].tolist(),
                             cell=self.substrate.cell.array.tolist(), pbc=self.substrate.pbc.tolist())
@@ -119,4 +121,4 @@ class PopulationConstraints:
             from ase.db import connect
             for row in connect(directory / 'candidates.db').select():
                 if row.natoms:
-                    self.apply(row.toatoms(), f'Restored candidate row {row.id}')
+                    self.apply(row.toatoms(add_additional_information=True), f'Restored candidate row {row.id}')

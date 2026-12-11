@@ -78,13 +78,13 @@ def _propose_fragment(operator, atoms, rng):
     tags = atoms.get_tags()
     mask = np.zeros(len(atoms), bool)
     mask[list(scope)] = True
-    graph, edges = operator.fragment_policy.graph(atoms, active=mask)
+    graph, edges = operator.fragment_policy.graph(atoms, include_substrate=True)
     wanted = formula(config['detach']['fragment'])
     parents = [formula(p) for p in config['particles']]
     choices = []
     for tag in sorted(eligible - {0}):
         parent = set(np.flatnonzero(tags == tag))
-        if not parent <= scope or formula(atoms[sorted(parent)].get_chemical_formula()) not in parents:
+        if not parent.intersection(scope) or formula(atoms[sorted(parent)].get_chemical_formula()) not in parents:
             continue
         local = [neighbors & parent for neighbors in graph]
         if component(local, min(parent)) != parent:
@@ -99,7 +99,7 @@ def _propose_fragment(operator, atoms, rng):
             for stationary, moving in ((i, j), (j, i)):
                 part = component(local, moving, frozenset((i, j)))
                 rest = parent - part
-                if stationary in part or not rest or part & fixed:
+                if stationary in part or not rest or part & fixed or not part <= scope:
                     continue
                 if formula(atoms[sorted(part)].get_chemical_formula()) == wanted:
                     choices.append((stationary, moving, sorted(rest), sorted(part), parent))
@@ -135,7 +135,8 @@ def _propose_fragment(operator, atoms, rng):
         separated = all(distances[i, j] > operator.fragment_policy.cutoff((atoms[i].symbol, atoms[j].symbol)) for i in part for j in rest)
         if separated and np.isclose(distances[center,moving], distance):
             operator._transaction.watch(part, names=('tags',))
-            new_tag = int(tags.max()) + 1
+            from gdpx.structures.tags import allocate_tags
+            new_tag = int(allocate_tags(tags)[0])
             atoms.arrays['tags'][part] = new_tag
             event = dict(operation='break', pair=[int(stationary), int(moving)], moved_indices=part,
                 tag_indices=part, tags_before=tags[part].tolist(), tags_after=[new_tag]*len(part),

@@ -148,6 +148,10 @@ class ExchangeMutation(OffspringCreator):
         mutant = copy.deepcopy(atoms)
 
         identities = get_tags_per_species(mutant)
+        from gdpx.structures.roles import operator_mask
+        selected = set(np.flatnonzero(operator_mask(mutant)))
+        identities = {species: [(tag, indices) for tag, indices in entries if set(indices) <= selected]
+                      for species, entries in identities.items()}
         valid_identities = {}
         for k in self.species:
             v = identities.get(k, {})

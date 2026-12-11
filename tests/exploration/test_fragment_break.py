@@ -4,6 +4,7 @@ from ase import Atoms
 from ase.constraints import FixAtoms
 from gdpx.sampling import parse_operators
 from gdpx.exploration.population.search_space import SearchSpace
+from gdpx.structures.tags import migrate_legacy_tags
 
 
 def op(**kwargs):
@@ -16,8 +17,8 @@ def op(**kwargs):
 
 
 def water():
-    return Atoms('OHHO', positions=[[5,5,5],[5.97,5,5],[5,5.97,5],[10,10,5]],
-                 tags=[1,1,1,0],cell=[30]*3,pbc=True)
+    return migrate_legacy_tags(Atoms('OHHO', positions=[[5,5,5],[5.97,5,5],[5,5.97,5],[10,10,5]],
+                 tags=[1,1,1,0],cell=[30]*3,pbc=True))
 
 
 def test_shell_and_fixed_stationary_and_rollback():
@@ -99,6 +100,7 @@ def test_scope_alias_conflict():
 @pytest.mark.parametrize('scope,valid',[('active',False),('active or buffer',False)])
 def test_bond_form_acceptor_respects_scope(scope,valid):
     a=Atoms('HO',positions=[[5,5,5],[7,5,5]],tags=[1,0],cell=[20]*3,pbc=True)
+    a = migrate_legacy_tags(a)
     operator=parse_operators([dict(method='bond_form',particles=['H'],
         scope=scope,attach={'group':'index 1'},restraints=[])])[0][0]
     operator.search_space=SearchSpace()

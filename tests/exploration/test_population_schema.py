@@ -6,7 +6,7 @@ from gdpx.exploration.population.search_units import pop_operator_search_unit
 
 
 def config():
-    return dict(search_space=dict(periodic=False, groups={'active':'not tag 0'}, particles={'kind':'atom'}),
+    return dict(search_space=dict(periodic=False, groups={'active':'not is_substrate'}, particles={'kind':'atom'}),
                 search_size=dict(initial=dict(total_size=2,builder_allocations=[dict(builder='random',size=2)]),
                                  generation=dict(total_size=1), retained=2),
                 builders={'random':dict(method='random_structure_improved')})
@@ -84,7 +84,7 @@ def test_full_ga_population_roundtrip(tmp_path):
     from ase.io import write
     from gdpx.exploration.factory import create_exploration
     path=tmp_path/'seed.xyz'
-    write(path,Atoms('Cu2',positions=[[1,1,1],[3.5,1,1]],cell=[10]*3,pbc=True,tags=[1,2]))
+    write(path,Atoms('Cu2',positions=[[1,1,1],[3.5,1,1]],cell=[10]*3,pbc=True,tags=[10,11]))
     definition=config()
     definition['search_space']=dict(periodic=True,cell=[10]*3,composition={'Cu':2})
     definition['builders']={'random':dict(method='direct',frames=str(path))}
@@ -111,7 +111,7 @@ def test_builder_and_operator_restraint_inheritance(tmp_path):
     from ase.io import write
     from gdpx.exploration.factory import create_exploration
     path=tmp_path/'seed.xyz'
-    write(path,Atoms('Cu2',positions=[[1,1,1],[1.1,1,1]],cell=[10]*3,pbc=True,tags=[1,2]))
+    write(path,Atoms('Cu2',positions=[[1,1,1],[1.1,1,1]],cell=[10]*3,pbc=True,tags=[10,11]))
     definition=config()
     definition['search_space']=dict(periodic=True,cell=[10]*3,composition={'Cu':2},restraints=[])
     definition['builders']={'random':dict(method='direct',frames=str(path))}
@@ -125,7 +125,7 @@ def test_builder_and_operator_restraint_inheritance(tmp_path):
     definition['search_space'].pop('restraints')
     definition['builders']['random']['restraints']=[]
     engine=create_exploration(recipe)
-    assert engine.operators[0].restraints[0]['name']=='geometric'
+    assert engine.operators[0].restraints[0]['name']=='close_atomic_contact'
     assert len(engine.builders['random'].run(size=1))==1
     definition['builders']['random'].pop('restraints')
     engine=create_exploration(recipe)
@@ -137,7 +137,7 @@ def test_shared_contact_count_restraint():
     from gdpx.sampling.restraints import normalise_restraints,validate_restraints
     restraint=normalise_restraints([dict(name='contact_count',pair=['Cu','Cu'],max=0,
                                        distance={'min':0.,'max':1.5},scope='all_atoms')])
-    atoms=Atoms('Cu2',positions=[[0,0,0],[1,0,0]],cell=[10]*3,tags=[1,2])
+    atoms=Atoms('Cu2',positions=[[0,0,0],[1,0,0]],cell=[10]*3,tags=[10,11])
     assert not validate_restraints(atoms,restraint)
 
 

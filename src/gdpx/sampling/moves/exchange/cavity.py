@@ -151,10 +151,8 @@ class CavityExchangeOperator(BasicExchangeOperator):
         MaxwellBoltzmannDistribution(adpart, temperature_K=self.temperature, rng=rng)
 
         # Choose a tag for the particle
-        used_tags = set(atoms.get_tags().tolist())
-        adpart_tag = 0
-        while adpart_tag in used_tags:
-            adpart_tag = rng.integers(self.MIN_RANDOM_TAG, self.MAX_RANDOM_TAG)
+        from gdpx.structures.tags import allocate_tags
+        adpart_tag = allocate_tags(atoms.get_tags())[0]
         adpart_tag = int(adpart_tag)
         self._print(self.indent + f"adpart {adpart.get_chemical_formula()} tag: {adpart_tag} {type(adpart_tag)}")
 

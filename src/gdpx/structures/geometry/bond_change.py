@@ -103,7 +103,9 @@ def _find_bond_candidates(atoms, operation, *, particles, bond, cutoffs=(0.0, 3.
     policy = FragmentPolicy(bond_ratio=settings["covalent_ratio"][1])
     graph, _ = policy.graph(atoms, include_substrate=True)
     tags, symbols = atoms.get_tags(), atoms.get_chemical_symbols()
-    fixed = set(np.flatnonzero(tags == 0).tolist())
+    from gdpx.structures.roles import membership
+    groups = membership(atoms)
+    fixed = set(np.flatnonzero(groups['environ'])) if groups is not None else set()
     for constraint in atoms.constraints:
         if not hasattr(constraint, "get_indices"):
             raise ValueError("bond_change requires constraints exposing fixed atom indices.")

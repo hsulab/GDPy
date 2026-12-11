@@ -5,12 +5,14 @@ from ase.constraints import FixAtoms
 
 from gdpx.sampling import parse_operators
 from gdpx.exploration.population.search_space import SearchSpace
+from gdpx.structures.tags import migrate_legacy_tags
 
 
 def fixture(scope='active', group='index 2', **kwargs):
     # H remains an active H particle although bonded to substrate O (tag 0).
     atoms = Atoms('OHO', positions=[[0, 0, 0], [0.97, 0, 0], [3, 0, 0]],
                   tags=[0, 1, 2], cell=[20]*3, pbc=True)
+    atoms = migrate_legacy_tags(atoms)
     atoms.set_constraint(FixAtoms(indices=[0, 2]))
     settings = dict(method='bond_form', particles=['H'], scope=scope,
                     attach={'group': group})
@@ -61,6 +63,7 @@ def test_fixed_moving_particle_is_skipped():
 
 def test_shell_range_and_periodic_distance():
     atoms, op = fixture(attach={'group': 'index 2', 'radius_scale': [1.01, 1.1]})
+    atoms.positions[0] = [5, 5, 5]  # Keep the stationary O pair outside the overlap limit.
     atoms.positions[1] = [19, 0, 0]
     atoms.positions[2] = [1, 0, 0]
     proposal = op.propose(atoms, np.random.default_rng(2))

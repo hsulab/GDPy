@@ -113,6 +113,8 @@ def test_resumption_rejects_changed_rattle_restraints(tmp_path):
 def test_ga_restraints_check_selected_scope_against_environ():
     from gdpx.exploration.population.search_space import SearchSpace
     parent=Atoms('Cu3',positions=[[1,1,1],[12,1,1],[3.5,1,1]],tags=[1,0,0],cell=[30]*3)
+    from gdpx.structures.tags import migrate_legacy_tags
+    parent = migrate_legacy_tags(parent)
     parent.info['confid']=1
     policy=SearchSpace()
     op=instantiate_a_genetic_operator('mutation',dict(method='multi_move',max_disp=.001,fraction=1.,
@@ -140,7 +142,8 @@ def test_method_restraint_defaults_and_empty_override(kind, explicit_empty):
             configs = [config]
         op = parse_operators(configs)[0][0]
     expected = [] if explicit_empty or kind == 'monte_carlo' else [
-        dict(name='geometric', covalent_ratio=[.8, 2.], allow_isolated=False)]
+        dict(name='close_atomic_contact', covalent_ratio=.6, scope='inherit'),
+        dict(name='geometric', covalent_ratio=[.8, 2.], allow_isolated=False, scope='inherit')]
     assert op.restraints == expected
     assert config == original
     atoms = Atoms('Cu2', positions=[[1, 1, 1], [1.1, 1, 1]], tags=[1, 2], cell=[20]*3)

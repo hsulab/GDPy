@@ -346,20 +346,10 @@ class PopulationConfig:
                 f"{location} has periodic boundary conditions {atoms.get_pbc().tolist()}, "
                 f"but system.periodic is {self.periodic}."
             )
-        if self.require_tags and not atoms.has("tags"):
-            raise ValueError(f"{location} requires explicit ASE tags for fragment rebuilding or population SA; "
-                             "use 0 for substrate and positive tags for searched atoms or fragments.")
-        if self.preserve_fragments and not atoms.has("tags"):
-            raise ValueError(
-                f"{location} has no explicit ASE tags, but system.preserve_fragments is true."
-            )
-        if self.preserve_fragments or self.require_tags:
-            tags = atoms.get_tags()
-            if np.any(tags < 0) or not np.any(tags > 0):
-                raise ValueError(
-                    f"{location} must use tag 0 only for substrate atoms and positive tags "
-                    "for mobile fragments when explicit search tags are required."
-                )
+        from gdpx.structures.tags import validate_fragment_tags
+        validate_fragment_tags(atoms)
+        if self.construction is not None:
+            self.construction.validate_substrate(atoms)
 
         if resolve_search_space:
             self.constraints.apply(atoms, location)
