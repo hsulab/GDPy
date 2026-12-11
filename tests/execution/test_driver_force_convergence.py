@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from tempfile import TemporaryDirectory
 
 import unittest
 from ase import Atoms
@@ -18,10 +19,12 @@ def _check(forces, task, *, constraint=None, fixed=None):
         task=task, steps=200, fmax=0.05,
         get_run_params=lambda: {"constraint": constraint},
     )
-    driver = SimpleNamespace(
-        setting=setting, _debug=lambda *args: None, _print=lambda *args: None,
-    )
-    return bool(BaseDriver.read_convergence_from_trajectory(driver, [atoms]))
+    with TemporaryDirectory() as directory:
+        driver = SimpleNamespace(
+            setting=setting, directory=directory,
+            _debug=lambda *args: None, _print=lambda *args: None,
+        )
+        return bool(BaseDriver.read_convergence_from_trajectory(driver, [atoms]))
 
 
 class TestPostRunForceConvergence(unittest.TestCase):
