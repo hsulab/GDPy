@@ -97,3 +97,32 @@ def test_wrap_configuration_is_copied():
                                region=dict(method="surface", z_range=[-1, 0], wrap=wrap))
     wrap[:] = [-0.05, 0.95]
     assert callback(Atoms("O", positions=[[0, 0, 19.5]], cell=[10, 10, 20], pbc=True)) == 0
+
+
+@pytest.mark.parametrize('region', [REGION, dict(method='surface', z_range=[0,5], wrap=False)])
+def test_flat_region_matches_legacy_without_mutation(region):
+    atoms = Atoms('C', positions=[[1,1,4]], cell=[10]*3)
+    rule = dict(name='region', group='symbol C', **copy.deepcopy(region))
+    original = copy.deepcopy(rule)
+    assert dispatch_thanos(**rule)(atoms) == dispatch_thanos(name='region',group='symbol C',region=region)(atoms) == 1
+    assert rule == original
+    with pytest.raises(ValueError, match='not both'):
+        dispatch_thanos(**rule, region=region)
+
+
+@pytest.mark.parametrize('spec', [
+    dict(type='contact_count',pair=['O','O'],max=0,distance={'min':0.,'max':1.6},scope='all_atoms'),
+    dict(type='coordination',center='O',neighbor='O',coordination={'max':0},matching_centers='all',distance={'min':0.,'max':1.6},scope='all_atoms'),
+])
+def test_flat_geometric_rule_matches_legacy(spec):
+    flat = dict(spec)
+    flat['name'] = flat.pop('type')
+    original = copy.deepcopy(flat)
+    direct = dispatch_thanos(**flat)
+    legacy = dispatch_thanos(name='restraints',restraints=[spec])
+    for distance in [1.3,3.]:
+        atoms=Atoms('O2',positions=[[0,0,0],[distance,0,0]],tags=[1,1])
+        assert direct(atoms)==legacy(atoms)==int(distance<1.6)
+    assert flat==original
+    with pytest.raises(ValueError):
+        dispatch_thanos(**flat,restraints=[spec])

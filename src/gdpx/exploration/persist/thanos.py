@@ -56,18 +56,32 @@ def dispatch_thanos(
     number: tuple[str, Optional[int], Optional[int]] = ("", None, None),
     group: Optional[str] = None,
     region: Optional[dict[str, Any]] = None,
+    **settings,
 ) -> Callable[[Atoms], Literal[0, 1]]:
     """"""
     if name == "region":
         if not isinstance(group, str) or not group.strip():
             raise ValueError("Region Thanos requires a non-empty group expression.")
+        if region is not None and settings:
+            raise ValueError("Use flat region settings or the legacy region mapping, not both.")
         if region is None:
+            region = settings
+        if not region:
             raise ValueError("Region Thanos requires a region configuration.")
         return functools.partial(extinct_by_region, group=group, region=create_region(region))
+    elif name in {"contact_count", "coordination"}:
+        if restraints is not None or region is not None or group is not None:
+            raise ValueError("Direct Thanos rules cannot contain restraints, region, or group wrappers.")
+        parsed_restraints = parse_restraints([dict(settings, type=name)], covalent_ratio=covalent_ratio)
+        return functools.partial(extinct_by_restraints, restraints=parsed_restraints)
     elif name == "restraints":
+        if settings:
+            raise ValueError("Unexpected settings for legacy restraints rule: " + ", ".join(settings))
         parsed_restraints = parse_restraints(restraints, covalent_ratio=covalent_ratio)
         return functools.partial(extinct_by_restraints, restraints=parsed_restraints)
     elif name == "particle_number":
+        if settings:
+            raise ValueError("Unexpected particle_number settings: " + ", ".join(settings))
         particle, min_num, max_num = number
         return functools.partial(extinct_by_number_of_particles, particle=particle, min_num=min_num, max_num=max_num)
     else:

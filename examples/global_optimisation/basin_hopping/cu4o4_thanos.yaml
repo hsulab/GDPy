@@ -2,13 +2,11 @@ method: global_optimisation
 random_seed: 7
 system:
   thanos:
-    name: restraints
-    restraints:
-      - type: contact_count
-        pair: [O, O]
-        scope: all_atoms
-        distance: {min: 0.0, max: 1.6}
-        max: 0
+    - name: contact_count
+      pair: [O, O]
+      scope: all_atoms
+      distance: {min: 0.0, max: 1.6}
+      max: 0
   initial:
     total_size: 4
     builder_allocations:

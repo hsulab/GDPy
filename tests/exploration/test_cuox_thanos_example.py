@@ -20,8 +20,8 @@ def cluster(oo=False):
 
 def test_demo_thanos_checks_oo_even_with_shared_tags():
     config = yaml.safe_load((EXAMPLES / 'basin_hopping/cu4o4_thanos.yaml').read_text())
-    thanos = config['system']['thanos']
-    assert thanos['restraints'][0]['distance']['max'] == 1.6
+    thanos = config['system']['thanos'][0]
+    assert thanos['distance']['max'] == 1.6
     extinct = dispatch_thanos(**thanos)
     assert extinct(cluster()) == 0
     assert extinct(cluster(oo=True)) == 1
