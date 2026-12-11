@@ -594,6 +594,8 @@ class BaseDriver(SingleStructureExecutor):
         if traj_frames and traj_frames[-1].info["step"] % self.setting.dump_period != 0:
             frames.append(traj_frames[-1])
 
+        from .constraints import restore_calculation_constraints
+        restore_calculation_constraints(frames, self.directory, archive_path=archive_path)
         return frames
 
     def as_dict(self) -> dict:
