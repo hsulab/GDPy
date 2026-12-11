@@ -14,27 +14,31 @@ population:
     periodic: false
     composition: {Cu: 8}
     cell: [20.0, 20.0, 20.0]
-    # substrate: substrate.xyz
-    groups:
-      active: "not tag 0"
-      buffer: null
-    particles:
-      kind: atom
-      connectivity:
-        rebuild: false
-        bond_scale: 1.2
-        bond_overrides: {}
-    restraints:
-      - name: geometric
-        covalent_ratio: [0.8, 2.0]
-        allow_isolated: false
-    # Exclude evaluated structures with Cu–Cu contacts below 1.5 Å.
-    # thanos:
-    #   - name: contact_count
-    #     pair: [Cu, Cu]
-    #     max: 0
-    #     distance: {min: 0.0, max: 1.5}
-    #     scope: all_atoms
+#   Add the generated particles to a substrate.
+#   substrate: substrate.xyz
+#   Override the default active and buffer selections.
+#   groups:
+#     active: "not tag 0"
+#     buffer: null
+#   Override the default molecule particles to move individual atoms.
+#   particles:
+#     kind: atom
+#     connectivity:
+#       rebuild: false
+#       bond_scale: 1.2
+#       bond_overrides: {}
+#   Override the default geometric restraints shown below.
+#   restraints:
+#     - name: geometric
+#       covalent_ratio: [0.8, 2.0]
+#       allow_isolated: false
+#   Exclude evaluated structures with Cu–Cu contacts below 1.5 Å.
+#   thanos:
+#     - name: contact_count
+#       pair: [Cu, Cu]
+#       max: 0
+#       distance: {min: 0.0, max: 1.5}
+#       scope: all_atoms
 
   search_size:
     initial:
@@ -96,9 +100,9 @@ for operator overrides, supported particle kinds, and connectivity rebuilding.
 
 ### groups
 
-`groups` defines atom roles independently of fragment identity. Its values
-are {doc}`group expressions <../groups-and-constraints>`.
-
+`groups` is optional. Omit it to use nonzero-tag atoms as active and an empty
+buffer. Set it to customise atom roles independently of fragment identity,
+using {doc}`group expressions <../groups-and-constraints>`.
 
 - `active`: atoms selected by default by search operators and structural
   comparators. If omitted or null, it selects nonzero-tag atoms; legacy untagged
