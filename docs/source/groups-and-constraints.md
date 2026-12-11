@@ -4,7 +4,7 @@
 
 Groups select atoms within a structure. Components with a `group` parameter,
 such as builders, sampling operators, comparators, and restraints, use the same
-selection syntax. An executor's `constraint` uses that syntax to select atoms
+selection syntax. An executor's `fix_atoms.group` uses that syntax to select atoms
 whose positions should remain fixed during a simulation.
 
 ## selecting a group
@@ -98,7 +98,7 @@ cell coordinates rather than Cartesian height.
 
 ## fixing atoms in an executor
 
-Put `constraint` under `executor.parameters.setup` in a structured runtime:
+Put `constraints` under `executor.parameters.setup`:
 
 ```yaml
 potential:
@@ -108,33 +108,36 @@ executor:
   method: min
   parameters:
     setup:
-      constraint: "zbot 4"
+      constraints:
+        - name: fix_atoms
+          group: "zbot 4"
     stop:
       fmax: 0.05
       steps: 100
 ```
 
-This fixes the bottom four atoms while the remaining atoms relax. The same
-expression can be used during molecular dynamics. `constraint` accepts the
-same selectors and combinations as `group`, for example:
+Only `fix_atoms` is supported. Its `group` uses the selectors above; multiple
+entries freeze their union. For example, `group: "id 1:4"` selects the first four
+atoms regardless of position. Spatial expressions such as `zbot` resolve on each
+calculation's input, then retain those indices throughout relaxation and restart.
+
+Omitting `constraints` preserves constraints supplied by the input or population.
+An explicit list replaces them; `constraints: []` freezes no atoms. In population
+searches the runtime selection must include all atoms frozen by
+`population.search_space.constraints`.
+
+Flat runtimes can put `constraints` directly under `executor.parameters`.
+For one `fix_atoms` entry, the compatible runtime shorthand is:
 
 ```yaml
-constraint: "id 1:4"
+setup:
+  constraint: "zbot 2"
 ```
 
-This fixes the first four atoms regardless of their positions. In contrast,
-`zbot` selects atoms from their coordinates, so different input structures can
-select different atom indices. Use explicit indices or IDs when the same atoms
-must remain fixed across a sequence of structures.
+This is equivalent to `constraints: [{name: fix_atoms, group: "zbot 2"}]` under
+`setup`, with the same selection, restart, and population-superset checks.
+Do not specify both keys. `constraint: null` retains the behaviour of omission.
 
-In existing runtimes with flat executor parameters, place `constraint` directly
-under `executor.parameters`. Do not mix flat parameters with the structured
-`setup`, `output`, and `stop` sections.
-
-The ASE executor replaces constraints already attached to the input `Atoms`
-with the configured fixed-atom selection (`FixAtoms`). An omitted or null
-`constraint` gives no frozen atoms. This setting freezes all three position
-components of each selected atom; it does not define a harmonic restraint or
-freeze the simulation cell. For a distance restraint that allows motion, see
-{doc}`computations/ni111-water-restraint`; for cell degrees of freedom, see
-{doc}`computations/tasks/cell-relaxation`.
+`fix_atoms` freezes all three position components, not the simulation cell.
+For distance restraints, see {doc}`computations/ni111-water-restraint`; for cell
+degrees of freedom, see {doc}`computations/tasks/cell-relaxation`.

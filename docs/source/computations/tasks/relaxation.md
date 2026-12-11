@@ -64,10 +64,17 @@ structure and each valid proposal are minimised before acceptance. Both
 minimisation limits are required explicitly; a step-limited endpoint is used
 even if it has not met the force tolerance.
 
-To freeze atoms, set `executor.parameters.setup.constraint`. For example,
-``constraint: "`index 0`"`` fixes the first atom, while
-``constraint: "`zbot 4`"`` fixes the bottom four atoms. See
-{doc}`../../groups-and-constraints` for selection syntax and indexing conventions.
+To freeze atoms, add a `fix_atoms` entry to `executor.parameters.setup.constraints`:
+
+```yaml
+constraints:
+  - name: fix_atoms
+    group: "zbot 4"
+```
+
+This fixes the bottom four atoms; `constraint: "zbot 4"` is the equivalent
+runtime shorthand. Use `group: "index 0"` for the first atom.
+See {doc}`../../groups-and-constraints` for selection syntax and indexing conventions.
 
 To change machine resources, add a scheduler as described in
 {doc}`../schedulers`.

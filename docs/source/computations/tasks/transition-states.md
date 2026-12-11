@@ -23,7 +23,9 @@ executor:
       interpolation:
         mic: false
       climb: false
-      constraint: "1:8"
+      constraints:
+        - name: fix_atoms
+          group: "id 1:8"
     output:
       trajectory:
         period: 5
@@ -35,7 +37,7 @@ executor:
 `nimages` sets the total image count, including endpoints; `interpolation` controls endpoint
 interpolation. `climb: false` starts with ordinary NEB. Use a sufficiently
 converged path before enabling a climbing image. `fmax` and `steps` control
-path optimization; `constraint: "1:8"` fixes atoms 1 through 8.
+path optimization; `group: "id 1:8"` fixes atoms 1 through 8.
 
 Generate the endpoints, then run the path through the same one-shot
 `gdp compute` interface used by other tasks:
