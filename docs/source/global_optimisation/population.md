@@ -7,38 +7,71 @@ history. All global optimisation methods share the following `population`
 configuration:
 
 ```{code-block} yaml
-:caption: YAML
+:caption: Minimal configuration
 
 population:
   search_space:
     periodic: false
     composition: {Cu: 8}
     cell: [20.0, 20.0, 20.0]
-#   Add the generated particles to a substrate.
-#   substrate: substrate.xyz
-#   Override the default active and buffer selections.
-#   groups:
-#     active: "not tag 0"
-#     buffer: null
-#   Override the default molecule particles to move individual atoms.
-#   particles:
-#     kind: atom
-#     connectivity:
-#       rebuild: false
-#       bond_scale: 1.2
-#       bond_overrides: {}
-#   Override the default geometric restraints shown below.
-#   restraints:
-#     - name: geometric
-#       covalent_ratio: [0.8, 2.0]
-#       allow_isolated: false
-#   Exclude evaluated structures with Cu–Cu contacts below 1.5 Å.
-#   thanos:
-#     - name: contact_count
-#       pair: [Cu, Cu]
-#       max: 0
-#       distance: {min: 0.0, max: 1.5}
-#       scope: all_atoms
+
+  search_size:
+    initial:
+      total_size: 20
+      builder_allocations:
+        - builder: random
+          size: 20
+    generation:
+      total_size: 4
+    retained: 8
+
+  builders:
+    random:
+      method: random_structure_improved
+      region:
+        method: sphere
+        origin: [10.0, 10.0, 10.0]
+        radius: 3.0
+```
+
+This example starts from 20 Cu₈ clusters, retains up to 8 distinct candidates,
+and sets the generation size to 4. Combine this section with
+`method: global_optimisation`, a `strategy`, and a calculation `runtime`;
+see the {doc}`global optimisation guide <index>` for a complete input.
+
+```{raw} html
+<details>
+<summary>Full population configuration</summary>
+```
+
+```{code-block} yaml
+:caption: Full configuration
+
+population:
+  search_space:
+    periodic: false
+    composition: {Cu: 8}
+    cell: [20.0, 20.0, 20.0]
+    substrate: null
+    groups:
+      active: "not tag 0"
+      buffer: null
+    particles:
+      kind: molecule
+      connectivity:
+        rebuild: false
+        bond_scale: 1.2
+        bond_overrides: {}
+    restraints:
+      - name: geometric
+        covalent_ratio: [0.8, 2.0]
+        allow_isolated: false
+    thanos:
+      - name: contact_count
+        pair: [Cu, Cu]
+        max: 0
+        distance: {min: 0.0, max: 1.5}
+        scope: all_atoms
 
   search_size:
     initial:
@@ -62,10 +95,9 @@ population:
     method: interatomic_distance
 ```
 
-This example starts from 20 Cu₈ clusters, retains up to 8 distinct candidates,
-and sets the generation size to 4. Combine this section with
-`method: global_optimisation`, a `strategy`, and a calculation `runtime`;
-see the {doc}`global optimisation guide <index>` for a complete input.
+```{raw} html
+</details>
+```
 
 ## search_space
 
