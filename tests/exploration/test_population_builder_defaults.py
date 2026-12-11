@@ -88,3 +88,50 @@ def test_explicit_empty_builders_are_not_replaced():
     config['builders'] = {}
     with pytest.raises(ValueError, match='non-empty mapping'):
         PopulationConfig(config)
+
+
+@pytest.mark.parametrize('completion', [None, {}, {'method': 'builder'}])
+def test_ga_completion_defaults_to_implicit_random_builder(completion):
+    from gdpx.exploration.factory import create_exploration
+    strategy = dict(method='genetic_algorithm', convergence={'generation': 1})
+    if completion is not None:
+        strategy['completion'] = completion
+    recipe = dict(method='global_optimisation', population=minimal(), strategy=strategy)
+    engine = create_exploration(recipe)[0]
+    allocations = engine.generation_manager.allocate_completion_sizes(3)
+    assert allocations[0]['builder'] == 'random'
+    assert allocations[0]['size'] == 3
+    assert engine.generation_manager.completion_builder_proportions[0]['proportion'] == 1.0
+    assert recipe['strategy'] == strategy
+
+
+def test_ga_completion_defaults_to_named_builder():
+    from gdpx.exploration.factory import create_exploration
+    config = minimal()
+    config['builders'] = {'custom': {'method': 'random_structure_improved'}}
+    engine = create_exploration(dict(method='global_optimisation', population=config,
+        strategy=dict(method='genetic_algorithm', convergence={'generation': 1})))[0]
+    assert engine.generation_manager.allocate_completion_sizes(1)[0]['builder'] == 'custom'
+
+
+def test_ga_multiple_builders_require_completion_selection():
+    from gdpx.exploration.factory import create_exploration
+    config = minimal()
+    config['builders'] = {name: {'method': 'random_structure_improved'} for name in ['a', 'b']}
+    config['search_size']['initial']['builder_allocations'] = [dict(builder='a', size=2)]
+    recipe = dict(method='global_optimisation', population=config,
+                  strategy=dict(method='genetic_algorithm', convergence={'generation': 1}))
+    with pytest.raises(ValueError, match='Multiple population builders require strategy.completion.builders'):
+        create_exploration(recipe)
+    recipe['strategy']['completion'] = {'builders': [{'name': 'b'}]}
+    engine = create_exploration(recipe)[0]
+    assert engine.generation_manager.allocate_completion_sizes(1)[0]['builder'] == 'b'
+
+
+def test_ga_explicit_empty_completion_is_rejected():
+    from gdpx.exploration.factory import create_exploration
+    recipe = dict(method='global_optimisation', population=minimal(),
+                  strategy=dict(method='genetic_algorithm', convergence={'generation': 1},
+                                completion={'builders': []}))
+    with pytest.raises(ValueError, match='nonempty list'):
+        create_exploration(recipe)

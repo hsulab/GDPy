@@ -139,6 +139,12 @@ class GeneticGenerationManager:
             self.completion_builder_proportions = []
             self.completion_max_try = self._attempts(completion_params, self.config.gen_size, "completion")
         else:
+            if 'builder_proportions' not in completion_params and self.config.modern_layout:
+                builders = self.config.resolved_params['builders']
+                if len(builders) != 1:
+                    raise ValueError('Multiple population builders require strategy.completion.builders.')
+                completion_params = dict(completion_params, builder_proportions=[
+                    dict(builder=next(iter(builders)), proportion=1.0)])
             self.completion_builder_proportions = self._parse_builder_proportions(
                 completion_params.get("builder_proportions")
             )
