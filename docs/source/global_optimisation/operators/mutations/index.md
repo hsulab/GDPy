@@ -4,7 +4,7 @@
 
 Mutations modify one candidate to create structural or compositional variation.
 In population searches they default to the `active` group from
-`population.search_space.groups`. Explicit selections can narrow active;
+`population.search_space.groups`. Explicit scopes may select buffer or active + buffer;
 environ atoms are excluded. Frozen atoms are excluded from movement regardless
 of the selected group. Fragment-preserving operators require complete fragments
 in their selection.

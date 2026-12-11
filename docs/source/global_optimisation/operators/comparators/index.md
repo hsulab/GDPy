@@ -6,7 +6,7 @@ Comparators decide whether two relaxed candidates represent the same minimum.
 This prevents duplicate structures from dominating the population.
 
 Structural comparison in global optimisation defaults to the **active** group
-from `system.search_space`, whose default selection is `not tag 0`.
+from `system.search_space`, whose default selection is `not is_substrate`.
 Set `group_expression` to override that selection:
 
 ```yaml

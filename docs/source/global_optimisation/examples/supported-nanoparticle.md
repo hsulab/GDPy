@@ -6,8 +6,8 @@
 
 Search Cu₄ clusters on α-Al₂O₃(0001). The 180-atom support has a
 14.28 × 16.49 × 34.0 Å cell. Initial Cu atoms occupy a sphere of radius 1.8 Å
-centred at (7.1385, 8.2428, 10.0) Å. Support atoms have tag 0; each Cu atom
-has a distinct positive tag.
+centred at (7.1385, 8.2428, 10.0) Å. Support atoms carry `is_substrate: true`; each Cu atom
+has a distinct fragment ID >= 10.
 
 ```{literalinclude} ../../../../examples/global_optimisation/genetic_algorithm/cu4_alumina111.yaml
 :language: yaml

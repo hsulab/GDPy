@@ -7,8 +7,8 @@
 
 Search fixed Cu₄O₄ or variable CuₓOᵧ overlayers on a two-layer Cu(111) slab
 containing eight substrate atoms. The 5.11 × 4.43 Å surface cell has a height of 22 Å; initial overlayer
-atoms occupy z = 4.60–9.10 Å. Substrate atoms have tag 0; added atoms have
-positive tags. The variable composition input allows 1–4 atoms of each element. The baseline below fixes
+atoms occupy z = 4.60–9.10 Å. Substrate atoms carry `is_substrate: true`; added atoms are active.
+Fragment tags start at 10. The variable composition input allows 1–4 atoms of each element. The baseline below fixes
 the overlayer at Cu₄O₄.
 
 ```{literalinclude} ../../../../examples/global_optimisation/genetic_algorithm/cu4o4_cu111.yaml

@@ -17,8 +17,8 @@ not establish suitability for equilibrium MC.
 
 ## operator scope
 
-Operators default to `scope: active`. Explicit selections can narrow active.
-`buffer` is empty and `environ` cannot be modified directly;
+Operators default to `scope: active`. Use `buffer` or `"active or buffer"`
+to include buffer atoms. Environ cannot be modified directly;
 runtime constraints further restrict motion. The former `group` argument remains
 an alias; conflicting `scope` and `group` values are rejected. Acceptor-site
 filters are intersected with the operator scope.
@@ -68,10 +68,10 @@ in Å for unordered element pairs, replacing the scaled threshold. `O-H` and
 `H-O` are equivalent keys. Scales and thresholds must be finite and positive.
 
 Rebuilding uses the resolved `search_space.active` membership, whose default is
-nonzero-tag atoms. Connectivity is built only between active atoms. Tags outside
+atoms outside the substrate. Connectivity is built only between active atoms. Tags outside
 active remain unchanged and their IDs are reserved against reuse. Active atoms
 are included even when frozen; freezing controls motion, not this scope.
-Explicitly active tag-0 atoms can receive positive tags. Search-space membership
+New fragment IDs are always >= 10. Search-space membership
 stays fixed as tags change, including when a proton binds outside active.
 Existing tags are retained by greatest overlap; split fragments receive fresh
 tags. Connectivity does not infer charge states.

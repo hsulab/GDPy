@@ -7,8 +7,8 @@
 
 Search CO adsorption on a Cu₄ cluster supported by α-Al₂O₃(0001). Four initial
 candidates come from random construction and four from adsorption-site insertion
-on a prepared Cu₄/support structure. Support atoms have tag 0, Cu atoms have
-individual tags, and C and O share the CO fragment tag.
+on a prepared Cu₄/support structure. Support membership is recorded independently of fragment tags. Cu atoms have
+individual fragment IDs, and C and O share the CO fragment ID; all IDs are >= 10.
 
 ```{literalinclude} ../../../../examples/global_optimisation/genetic_algorithm/cu4_co_alumina111.yaml
 :language: yaml

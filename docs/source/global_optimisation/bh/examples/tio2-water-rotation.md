@@ -7,8 +7,8 @@
 
 Search orientations and dissociation of neighboring waters on anatase (101).
 The 192-atom slab has 24 Å of vacuum and 48 fixed bottom atoms. Inputs with two
-or three waters contain 198 or 201 atoms, respectively. Substrate atoms have
-tag 0; each water initially shares a positive fragment tag.
+or three waters contain 198 or 201 atoms, respectively. Substrate atoms carry
+`is_substrate: true`; each water initially shares a fragment ID >= 10.
 
 ```{literalinclude} ../../../../../examples/global_optimisation/basin_hopping/tio2_water2.yaml
 :language: yaml

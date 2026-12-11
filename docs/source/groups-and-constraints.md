@@ -62,11 +62,15 @@ Region selectors use a region name followed by its numeric arguments. For
 example, `sphere` takes three origin coordinates and a radius. See
 {doc}`builders/region` for region geometry and units.
 
-Population searches also expose the resolved names `active`, `buffer`, and derived
-`environ` from {ref}`system.search_space <global-optimisation-population>`.
-For example, `group: "active or buffer"` selects both groups. These names require
-population search metadata; they are not standalone selectors for arbitrary
-structures.
+Boolean selectors `is_substrate` and `is_buffer` read per-atom role arrays.
+`is_environ` is derived as `is_substrate and not is_buffer`. The names `active`,
+`buffer`, and `environ` select the corresponding fixed search groups. Missing
+role arrays raise an error. For example, `group: "active or buffer"` selects
+both movable search roles; runtime constraints further restrict movement.
+
+These flags do not depend on fragment tags. Global optimisation reserves tags
+0–9 and uses IDs >= 10 for ordinary fragments. See
+{ref}`population settings <global-optimisation-population>` for migration.
 
 ## selecting bottom or top atoms
 

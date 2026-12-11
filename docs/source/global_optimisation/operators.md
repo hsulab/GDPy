@@ -38,8 +38,8 @@ Molecule-wise operators require explicit seed tags. Their grouping settings do
 not constrain bonds during relaxation. GA currently rejects
 `system.search_units.connectivity.rebuild: true`; automatic connectivity
 rebuilding is documented in the {doc}`BH operator guide <bh/operators/index>`.
-Operators default to `scope: active`. Explicit selections can narrow active;
-`environ` is excluded and `buffer` is empty. `group` remains a compatibility alias.
+Operators default to `scope: active`. Use `buffer` or `"active or buffer"`
+to include buffer atoms; environ is excluded. `group` remains a compatibility alias.
 The old per-operator key `use_tags` is still rejected.
 
 The standard GA operator interfaces are gdpx-owned implementations inspired
@@ -59,8 +59,8 @@ operators/mutations/index
 
 ## proposal restraints and connectivity
 
-GA proposal operators default to
-`restraints: [{name: geometric, covalent_ratio: [0.8, 2.0], allow_isolated: false}]`.
+GA proposal operators inherit `close_atomic_contact` and `geometric` defaults
+from {ref}`population settings <global-optimisation-population>`.
 Set `restraints: []` to disable offspring geometry checks. Builder distance settings do not enable
 operator restraints. Checks include retained environment atoms.
 

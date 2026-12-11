@@ -45,20 +45,15 @@ used only in generation 0; subsequent generations start from retained minima.
 
 ## candidate tags
 
-Population SA requires explicit ASE tags on initial structures, even with
-`system.search_units.kind: atom`. Use tag 0 for substrate atoms and positive
-tags for searched atoms or fragments. Tags must be nonnegative, with at least
-one positive tag. For an isolated atomic cluster, assign tags `1, ..., N`.
-SA validates these tags before initial minimisation and preserves them through
-MD, snapshot selection, and minimisation, restoring them when backends omit them.
-Untagged inputs are rejected rather than assigned implicit search membership.
+Population SA requires fragment IDs >= 10 on initial structures. Tags 0–9 are
+reserved. Substrate and buffer membership comes from `is_substrate` and
+`is_buffer`, independently of fragment tags. Both arrays are retained through
+MD, snapshot selection, minimisation, and restart.
 
-Structural comparators default to the active search-space group: nonzero-tag
-atoms. Tag-zero atoms belong to environ; buffer is empty. See
-{ref}`population settings <global-optimisation-population>`. Runtime constraints
-control motion and must select the same fixed atoms in both stages; they do not
-assign tags. Resuming an untagged saved input requires
-preparing tagged structures and starting a new search directory.
+Structural comparators default to active. Runtime constraints control mobility
+and must select the same fixed atoms in both stages. See
+{ref}`population settings <global-optimisation-population>` for role definitions
+and explicit migration of existing seed files.
 
 ## examples
 
@@ -75,8 +70,8 @@ it is not a converged global-minimum search.
 ```text
 2
 Lattice="10 0 0 0 10 0 0 0 10" Properties=species:S:1:pos:R:3:tags:I:1 pbc="T T T"
-Cu 4.0 5.0 5.0 1
-Cu 6.4 5.0 5.0 2
+Cu 4.0 5.0 5.0 10
+Cu 6.4 5.0 5.0 11
 ```
 
 `sa.yaml`:

@@ -50,9 +50,9 @@ population:
     substrate: null
     constraints: []
     groups:
-      active: "not tag 0"
-      buffer: null
-      environ: "tag 0"
+      active: "not is_substrate"
+      buffer: "is_substrate and is_buffer"
+      environ: "is_substrate and not is_buffer"
     particles:
       kind: molecule
       connectivity:
@@ -60,9 +60,13 @@ population:
         bond_scale: 1.2
         bond_overrides: {}
     restraints:
+      - name: close_atomic_contact
+        covalent_ratio: 0.6
+        scope: inherit
       - name: geometric
         covalent_ratio: [0.8, 2.0]
         allow_isolated: false
+        scope: inherit
     thanos:
       - name: contact_count
         pair: [Cu, Cu]
@@ -156,8 +160,14 @@ For bulk generation, `cell` can instead specify `volume` and `bounds` for
 
 ### substrate and constraints
 
-The supplied `substrate` must have no tags or all-zero tags; nonzero tags raise
-an error. Generated particles use nonzero tags.
+Supplied substrate atoms receive `is_substrate: true`. Their boolean `is_buffer`
+array is preserved; it defaults to false. Generated atoms have both flags false.
+Tags identify fragments only: IDs 0–9 are reserved, and ordinary IDs start at 10.
+Untagged substrates receive separate fragment IDs for each atom.
+
+Sorting never reorders substrate atoms, including buffer. Complete supported
+seeds must carry both role arrays and retain substrate atoms first, in their
+original order. Builders and their deterministic templates use the same ordering.
 
 `constraints` defaults to `[]`. With a substrate, `fix_atoms` freezes
 selected substrate atoms throughout the search:
@@ -174,7 +184,7 @@ population:
 The {doc}`group expression <../groups-and-constraints>` is evaluated once on the
 original substrate. Even spatial selections such as `zbot` become fixed atom
 indices; they are not reevaluated after relaxation. Constrained atoms must belong
-to the substrate (`environ`). Complete seed structures must retain the substrate
+to environ within the substrate; selecting buffer atoms raises an error. Complete seed structures must retain the substrate
 first, in its original atom order.
 
 If runtime `executor.parameters.setup.constraints` is omitted, these indices are supplied
@@ -203,20 +213,53 @@ for operator overrides, supported particle kinds, and connectivity rebuilding.
 
 | Group | Selection | Search behaviour |
 | --- | --- | --- |
-| `active` | `not tag 0` | Selected by default by operators and structural comparators. |
-| `buffer` | `null` (empty) | Reserved; currently contains no atoms. |
-| `environ` | `tag 0` | Retained without direct modification by proposals. |
+| `active` | `not is_substrate` | Selected by default by operators and structural comparators. |
+| `buffer` | `is_substrate and is_buffer` | Available to explicitly scoped operators. |
+| `environ` | `is_substrate and not is_buffer` | Retained without direct modification by proposals. |
 
 :::{note}
-Tag substrate atoms zero and searched atoms nonzero. Runtime constraints control
+Roles are independent of fragment tags and positions. Runtime constraints control
 mobility: unconstrained environ atoms can move during relaxation.
 :::
 
+### migrating existing structures
+
+Old tag-zero substrate seeds require explicit migration; old search checkpoints
+must start in a new search directory. Convert seed files before using them:
+
+```python
+from ase.io import read, write
+from gdpx.structures.tags import migrate_legacy_tags
+
+frames = [migrate_legacy_tags(a) for a in read("old.xyz", ":")]
+write("seed.xyz", frames)
+```
+
+This converts old tag-zero atoms to substrate and assigns fragment IDs from 10.
+Set `is_buffer` on the desired substrate atoms before writing. Only
+`is_substrate` and `is_buffer` are persisted; active and environ are derived.
+Newly inserted particles become active, while substrate insertion/deletion is
+not supported.
+
 ### restraints
 
-Builders and operators inherit `restraints` from the search space. The geometric
-entry shown above is the default. A local list replaces the inherited list;
-`restraints: []` disables it. These checks apply before evaluation.
+Builders and operators inherit the two default restraints shown above. A local
+list replaces them; `restraints: []` disables them. Checks reject proposals before
+calculation, not after relaxation. Standard Monte Carlo remains restraint-free.
+
+`scope: inherit` checks the operator's selected group, or active for builders.
+An explicit group expression (including `all`) overrides that selection.
+Selected atoms are compared against all surrounding atoms, including environ
+and frozen atoms; pairs entirely outside the selection are not checked.
+
+- `close_atomic_contact` rejects distances below `0.6 × (rᵢ + rⱼ)`, including
+  intra-fragment pairs.
+- `geometric` rejects external distances below `0.8 × (rᵢ + rⱼ)` and, unless
+  `allow_isolated` is true, requires an external contact within `2.0 × (rᵢ + rⱼ)`.
+  Molecule-wise checks exclude distances inside each tagged fragment.
+
+Connectivity uses independent upper bond cutoffs. Thanos contact rules and their
+existing `inter_particle`/`all_atoms` scope remain unchanged.
 
 ### thanos
 
