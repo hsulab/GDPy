@@ -54,7 +54,7 @@ def split_global_strategy(strategy):
 
 def reject_legacy_settings(parameters):
     moved_sections = {
-        "objective": "strategy.objective",
+        "objective": "population.objective",
         "convergence": "strategy.convergence",
         "use_archive": "strategy.use_archive",
     }
@@ -94,6 +94,11 @@ def create_global_optimisation(
         raise ValueError("Use population or legacy system, not both.")
     system = population if population is not None else system
     strategy, shared = split_global_strategy(strategy)
+    if isinstance(system, Mapping) and 'objective' in system:
+        if 'objective' in shared:
+            raise ValueError('Use population.objective or legacy strategy.objective, not both.')
+        system = copy.deepcopy(dict(system))
+        shared['objective'] = system.pop('objective')
     convergence = shared.get("convergence")
     common = dict(
         population=system, strategy=strategy, objective=shared.get("objective"),
@@ -135,6 +140,7 @@ class PopulationBasedExploration(BaseExploration):
         self.population = Population(
             self.population_config.retained_size,
             self.population_comparator, self.population_config.use_extinct,
+            fitness=self.population_config.fitness,
         )
         self._configure_population_strategy()
         self.builders = self.population_config.initialise_builders(population, self.random_streams)
@@ -229,6 +235,9 @@ class PopulationBasedExploration(BaseExploration):
         if "operators" in strategy:
             strategy["operators"] = serialise_operator_search_units(strategy["operators"], self.population_config.modern_layout)
         system = self.population_config.serialise(population)
+        if self.population_config.modern_layout:
+            system['objective'] = copy.deepcopy(self.objective)
+            strategy.pop('objective', None)
         reference = getattr(self, "reference_builder_name", "init")
         if reference != "init" and not self.population_config.modern_layout:
             system["reference_builder"] = reference

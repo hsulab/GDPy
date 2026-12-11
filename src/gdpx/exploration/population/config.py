@@ -90,6 +90,8 @@ class PopulationConfig:
         from gdpx.sampling.restraints import normalise_restraints
         self.restraints = normalise_restraints(self.public_space.get('restraints') if self.modern_layout else None)
         self.builder_restraints = {}
+        from .fitness import normalise_fitness
+        self.fitness = normalise_fitness(params.get('fitness'))
         self.construction = None
         if self.modern_layout:
             from .construction import ConstructionSpace
@@ -246,6 +248,8 @@ class PopulationConfig:
         result["search_units"] = copy.deepcopy(self.search_units)
         result["retained_size"] = self.retained_size
         result["comparator"] = copy.deepcopy(self.comparator_config)
+        if 'fitness' in params:
+            result['fitness'] = copy.deepcopy(self.fitness)
         result["builders"] = {}
         for name, builder in self.builders.items():
             config = copy.deepcopy(self.resolved_params['builders'][name]) if self.modern_layout and isinstance(self.resolved_params['builders'][name], Mapping) else copy.deepcopy(builder.as_dict())

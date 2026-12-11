@@ -14,7 +14,8 @@ class HoppingStartSelector:
         if not candidates:
             return []
         fitness = compute_population_fitness(
-            candidates, population.similarity_counts if with_history else None
+            candidates, population.similarity_counts if with_history else None,
+            settings=getattr(population, 'fitness', None),
         )
         indices = self.rng.choice(len(candidates), size=count, replace=self.replace or len(candidates) < count,
                                   p=fitness / fitness.sum())

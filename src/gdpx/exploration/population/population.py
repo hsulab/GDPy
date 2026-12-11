@@ -4,18 +4,29 @@ from types import MappingProxyType
 import numpy as np
 
 
-def compute_population_fitness(structures, similarity_counts=None):
+def compute_population_fitness(structures, similarity_counts=None, *, settings=None, participation_counts=None):
     """Score-based fitness with optional similarity penalties, without RNG or mutation."""
     if not structures:
         return np.empty(0)
     scores = np.asarray([a.info["key_value_pairs"]["raw_score"] for a in structures], dtype=float)
     if not np.isfinite(scores).all():
         raise ValueError("Population scores must be finite.")
-    span = scores.min() - scores.max()
-    fitness = np.ones(len(scores)) if span == 0 else 0.5 * (1 - np.tanh(2 * (scores - scores.max()) / span - 1))
-    if similarity_counts is not None:
-        fitness /= np.sqrt([1 + similarity_counts.get(a.info["confid"], 0) for a in structures])
-    return fitness
+    from .fitness import normalise_fitness
+    settings = normalise_fitness(settings)
+    span = scores.max() - scores.min()
+    if span == 0:
+        fitness = np.ones(len(scores))
+    else:
+        x = (scores - scores.min()) / span
+        fitness = 0.5 * (1 + np.tanh(settings['steepness'] * (x - settings['midpoint'])))
+    tiny = np.finfo(float).tiny
+    log_weights = np.log(np.maximum(fitness, tiny))
+    for counts, exponent in ((similarity_counts, settings['similarity_exponent']),
+                             (participation_counts, settings['participation_exponent'])):
+        if counts is not None and exponent:
+            with np.errstate(over='ignore'):
+                log_weights -= exponent * np.log1p([counts.get(a.info['confid'], 0) for a in structures])
+    return np.exp(np.maximum(log_weights, np.log(tiny)))
 
 
 def looks_like(first, second, comparator):
@@ -44,12 +55,14 @@ def delete_fingerprints(structures, comparator):
 class Population:
     """Rank and retain borrowed candidates; generation and selection live elsewhere."""
 
-    def __init__(self, retained_size, comparator, use_extinct=False):
+    def __init__(self, retained_size, comparator, use_extinct=False, fitness=None):
         if not isinstance(retained_size, int) or isinstance(retained_size, bool) or retained_size <= 0:
             raise ValueError("retained_size must be a positive integer.")
         self.retained_size = retained_size
         self.comparator = comparator
         self.use_extinct = use_extinct
+        from .fitness import normalise_fitness
+        self.fitness = normalise_fitness(fitness)
         self._candidates = ()
         self.similarity_counts = MappingProxyType({})
 

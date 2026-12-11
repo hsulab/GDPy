@@ -15,11 +15,10 @@ class GeneticParentSelector:
 
     def _weights(self, population, with_history):
         candidates = population.candidates
-        fitness = compute_population_fitness(candidates)
-        if with_history:
-            fitness /= np.sqrt([1 + self.participation.get(a.info["confid"], 0) for a in candidates])
-            fitness /= np.sqrt([1 + population.similarity_counts.get(a.info["confid"], 0) for a in candidates])
-        return fitness
+        return compute_population_fitness(
+            candidates, population.similarity_counts if with_history else None,
+            participation_counts=self.participation if with_history else None,
+            settings=getattr(population, 'fitness', None))
 
     def _choose(self, indices, weights):
         probabilities = weights[indices]
