@@ -6,9 +6,9 @@ population:
     composition: {Cu: 7, Ni: 6}
     cell: [20.0, 20.0, 20.0]
     groups:
-      active: "not tag 0"
-      buffer: null
-      environ: "tag 0"
+      active: "not is_substrate"
+      buffer: "is_substrate and is_buffer"
+      environ: "is_substrate and not is_buffer"
     particles:
       kind: molecule
       connectivity:
