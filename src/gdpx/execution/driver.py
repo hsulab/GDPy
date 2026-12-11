@@ -448,9 +448,10 @@ class BaseDriver(SingleStructureExecutor):
                     is_constraint_consistent = check_constraint_consistency(cons_expr, frames[0], frames[-1])
                     if not is_constraint_consistent:
                         self._print(f"Constraint changes after calculation due to {cons_expr}. Most times it is fine.")
-                # TODO: Different codes have different definition for the max force
+                # Match ASE/VASP: use the largest per-atom force norm after constraints.
                 # TODO: Check criterion more than fmax, such as structure displacement in cp2k.
-                maxfrc = np.max(np.fabs(frames[-1].get_forces(apply_constraint=True)))
+                forces = frames[-1].get_forces(apply_constraint=True)
+                maxfrc = np.linalg.norm(forces, axis=1).max()
                 if maxfrc <= self.setting.fmax or step + 1 >= self.setting.steps:
                     converged = True
                 self._debug(
