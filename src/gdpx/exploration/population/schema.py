@@ -29,6 +29,22 @@ def normalise_population(params):
         if public in space:
             result[internal] = space[public]
     result['search_space'] = space.get('groups', {})
+    if 'builders' not in result:
+        if not space.get('composition'):
+            raise ValueError('Omitting population.builders requires search_space.composition.')
+        if space.get('cell') is None and space.get('substrate') is None:
+            raise ValueError('Omitting population.builders requires search_space.cell or substrate.')
+        cell = space.get('cell')
+        variable_cell = isinstance(cell, Mapping) and 'vectors' not in cell
+        result['builders'] = {'random': {'method': 'random_bulk' if variable_cell else 'random_structure_improved'}}
+    initial = result.get('initial')
+    if isinstance(initial, Mapping) and 'builder_allocations' not in initial:
+        builders = result['builders']
+        if not isinstance(builders, Mapping) or not builders:
+            raise ValueError('population.builders must be a non-empty mapping.')
+        if len(builders) != 1:
+            raise ValueError('Multiple population builders require search_size.initial.builder_allocations.')
+        initial['builder_allocations'] = [dict(builder=next(iter(builders)), size=initial.get('total_size'))]
     return result, True
 
 

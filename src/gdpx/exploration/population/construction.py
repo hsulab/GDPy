@@ -79,6 +79,8 @@ class ConstructionSpace:
                 config.setdefault('box', self.cell.array.tolist())
             elif self.cell_spec is not None:
                 raise ValueError(f'{method} requires a fixed cell; variable cells require random_bulk.')
+            elif self.substrate is not None and self.substrate.cell.rank == 3:
+                config.setdefault('box', self.substrate.cell.array.tolist())
         return config
 
     def prepare_candidate(self, atoms):
