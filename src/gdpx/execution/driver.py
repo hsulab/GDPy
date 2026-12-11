@@ -232,6 +232,11 @@ class BaseDriver(SingleStructureExecutor):
         # NOTE: input atoms from WORKER may have minimal properties as
         #       cell, pbc, positions, symbols, tags, momenta...
         atoms = atoms.copy()
+        from .constraints import resolve_calculation_constraint
+        expression = kwargs.get('constraint', getattr(self.setting, 'constraint', None))
+        resolved = resolve_calculation_constraint(atoms, expression, self.directory, restart=read_ckpt)
+        if resolved is not None:
+            kwargs['constraint'] = resolved
 
         # set driver's atoms to the current one
         if isinstance(self.atoms, Atoms):
@@ -437,6 +442,8 @@ class BaseDriver(SingleStructureExecutor):
                 # check geometric convergence (forces) with constraints that are loaded from settings
                 # since some drivers does not store constraints in trajectories.
                 cons_expr = self.setting.get_run_params().get("constraint", None)
+                from .constraints import saved_calculation_constraint
+                cons_expr = saved_calculation_constraint(self.directory, cons_expr)
                 if cons_expr is not None:
                     is_constraint_consistent = check_constraint_consistency(cons_expr, frames[0], frames[-1])
                     if not is_constraint_consistent:
