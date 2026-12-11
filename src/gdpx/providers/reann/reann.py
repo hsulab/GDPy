@@ -3,7 +3,6 @@
 
 
 import copy
-from typing import Union
 
 from ase.calculators.calculator import Calculator
 
@@ -12,20 +11,9 @@ from gdpx.providers.ase.backend import CommitteeCalculator, DummyCalculator
 from ..manager_base import BasePotentialManager
 from ..potential_utils import build_a_committee_calculator, canonicalise_input_models
 
-try:
-    from .calculators.reann import REANN as REANNLike
-except:
+from ..optional import import_optional
 
-    class REANNStub(Calculator):
-        """Placeholder REANN class when reann is not installed."""
-
-        #: The placeholder of the model need remove in remove_loaded_models.
-        pes = None
-
-    REANNLike = REANNStub
-
-
-CalcType = Union[DummyCalculator, CommitteeCalculator, REANNLike]
+CalcType = Calculator
 
 
 class ReannManager(BasePotentialManager[CalcType]):
@@ -59,12 +47,13 @@ class ReannManager(BasePotentialManager[CalcType]):
 
         calc = DummyCalculator()
         if self.calc_backend == "ase":
-            try:
-                import torch
-
-                from .calculators.reann import REANN
-            except:
-                raise ModuleNotFoundError("Please install reann and torch to use the ase interface.")
+            if not models:
+                self.calc = calc
+                return
+            torch = import_optional(
+                "torch", package="torch", purpose="use REANN inference"
+            )
+            from .calculators.reann import REANN
 
             device = "cuda" if torch.cuda.is_available() else "cpu"
 

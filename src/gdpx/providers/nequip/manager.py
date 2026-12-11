@@ -7,6 +7,7 @@ import copy
 from gdpx.providers.ase.backend import DummyCalculator
 
 from ..manager_base import BasePotentialManager
+from ..optional import import_optional
 from ..potential_utils import build_a_committee_calculator, canonicalise_input_models
 
 
@@ -42,11 +43,15 @@ class NequipManager(BasePotentialManager):
 
         calc = DummyCalculator()
         if self.calc_backend == "ase":
-            try:
-                import torch
-                from nequip.ase import NequIPCalculator  # type: ignore
-            except ImportError as exc:
-                raise ModuleNotFoundError("Please install nequip and torch to use the ase interface.") from exc
+            if not models:
+                self.calc = calc
+                return
+            torch = import_optional(
+                "torch", package="torch", purpose="use NequIP inference"
+            )
+            NequIPCalculator = import_optional(
+                "nequip.ase", package="nequip", purpose="use NequIP inference"
+            ).NequIPCalculator
             device = "cuda" if torch.cuda.is_available() else "cpu"
 
             shared_params = dict(species_to_type_name={k: k for k in type_list}, device=device)

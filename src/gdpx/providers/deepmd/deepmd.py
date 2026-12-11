@@ -3,9 +3,8 @@
 
 
 import copy
-import importlib.util
 import pathlib
-from typing import Optional, Union
+from typing import Optional
 
 from ase.calculators.calculator import Calculator
 from ase.data import atomic_numbers, covalent_radii
@@ -16,22 +15,9 @@ from gdpx.providers.lammps.execution import Lammps
 from ..manager_base import BasePotentialManager
 from ..potential_utils import build_a_committee_calculator, canonicalise_input_models, canonicalise_plumed_for_lammps
 
-try:
-    from .calculator import DP as DPv2
-    from .calculator_v3 import DP as DPv3
+from ..optional import import_optional
 
-    DPLike = Union[DPv2, DPv3]
-except:
-
-    class DPStub(Calculator):
-        """Placeholder DeepMD class when deepmd-kit is not installed."""
-
-        #: The placeholder of the model need remove in remove_loaded_models.
-        dp = None
-
-    DPLike = DPStub
-
-CalcType = Union[DummyCalculator, CommitteeCalculator, Lammps, DPLike]
+CalcType = Calculator
 
 
 class DeepmdManager(BasePotentialManager[CalcType]):
@@ -76,14 +62,24 @@ class DeepmdManager(BasePotentialManager[CalcType]):
 
         calc = DummyCalculator()
         if self.calc_backend == "ase":
-            if importlib.util.find_spec("deepmd") is None:
-                raise ModuleNotFoundError("Please install deepmd-kit to use the ase interface.")
-
-            # We need check deepmd version to decide which calculator to use.
-            # Some releases do not have _version, thus, fall back to v2, for example, v2.2.10.
-            dp_version = "2"
-            if importlib.util.find_spec("deepmd._version") is not None:
-                dp_version = getattr(importlib.import_module("deepmd._version"), "version", "2")
+            if not models:
+                self.calc = calc
+                return
+            import_optional(
+                "deepmd", package="deepmd-kit", purpose="use DeepMD inference"
+            )
+            # Older releases may omit _version; retain the v2 fallback.
+            try:
+                version_module = import_optional(
+                    "deepmd._version", package="deepmd-kit",
+                    purpose="select the DeepMD calculator",
+                )
+            except ModuleNotFoundError as error:
+                if error.name != "deepmd._version":
+                    raise
+                dp_version = "2"
+            else:
+                dp_version = getattr(version_module, "version", "2")
 
             if dp_version.startswith("2"):
                 from .calculator import DP

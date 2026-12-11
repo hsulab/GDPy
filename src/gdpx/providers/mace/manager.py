@@ -5,7 +5,6 @@
 import copy
 import importlib
 import importlib.util
-from typing import Union
 
 from ase.calculators.calculator import Calculator
 
@@ -15,19 +14,9 @@ from gdpx.providers.lammps.execution import Lammps
 from ..manager_base import BasePotentialManager
 from ..potential_utils import build_a_committee_calculator, canonicalise_input_models
 
-try:
-    from mace.calculators import MACECalculator as MACELike
-except:
+from ..optional import import_optional
 
-    class MACECalculatorStub(Calculator):
-        """Placeholder MACECalculator class when mace is not installed."""
-
-        #: The placeholder of the model need remove in remove_loaded_models.
-        models = None
-
-    MACELike = MACECalculatorStub
-
-CalcType = Union[DummyCalculator, CommitteeCalculator, MACELike]
+CalcType = Calculator
 
 
 class MaceManager(BasePotentialManager[CalcType]):
@@ -67,15 +56,16 @@ class MaceManager(BasePotentialManager[CalcType]):
 
         calc = DummyCalculator()
         if self.calc_backend == "ase":
-            spec_macec = importlib.util.find_spec("mace.calculators")
-            spec_torch = importlib.util.find_spec("torch")
-            if spec_macec is None or spec_torch is None:
-                raise ModuleNotFoundError("Please install mace and torch to use the ase interface.")
-            else:
-                ...
-
-            torch = importlib.import_module("torch")
-            MACECalculator = importlib.import_module("mace.calculators").MACECalculator
+            # Training placeholders must not import the inference runtime.
+            if not models:
+                self.calc = calc
+                return
+            torch = import_optional(
+                "torch", package="torch", purpose="use MACE inference"
+            )
+            MACECalculator = import_optional(
+                "mace.calculators", package="mace-torch", purpose="use MACE inference"
+            ).MACECalculator
 
             device = "cuda" if torch.cuda.is_available() else "cpu"
 

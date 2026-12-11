@@ -9,6 +9,7 @@ import pathlib
 from gdpx.providers.ase.backend import DummyCalculator
 
 from ..manager_base import BasePotentialManager
+from ..optional import import_optional
 from ..potential_utils import canonicalise_input_models
 
 
@@ -52,11 +53,17 @@ class FairChemManager(BasePotentialManager):
 
         calc = DummyCalculator()
         if self.calc_backend == "ase":
-            try:
-                import torch
-                from fairchem.core import FAIRChemCalculator, pretrained_mlip
-            except:
-                raise ModuleNotFoundError("Please install fairchem to use the ase interface.")
+            if not models:
+                self.calc = calc
+                return
+            torch = import_optional(
+                "torch", package="torch", purpose="use FairChem inference"
+            )
+            fairchem = import_optional(
+                "fairchem.core", package="fairchem-core", purpose="use FairChem inference"
+            )
+            FAIRChemCalculator = fairchem.FAIRChemCalculator
+            pretrained_mlip = fairchem.pretrained_mlip
 
             device = "cuda" if torch.cuda.is_available() else "cpu"
 

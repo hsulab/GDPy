@@ -9,7 +9,7 @@ from ase.calculators.calculator import (
     PropertyNotImplementedError,
     all_changes,
 )
-from deepmd import DeepPotential
+from ..optional import import_optional
 
 if TYPE_CHECKING:
     from ase import Atoms
@@ -101,6 +101,9 @@ class DP(Calculator):
             self.atoms = atoms.copy()
 
         if self.dp is None:
+            DeepPotential = import_optional(
+                "deepmd", package="deepmd-kit", purpose="evaluate a DeepMD model"
+            ).DeepPotential
             self.dp = DeepPotential(self.model_path)
             if self.type_dict:
                 self.type_dict = self.type_dict
@@ -178,6 +181,9 @@ class BatchDP:
     ):
         """"""
         if self.dp is None:
+            DeepPotential = import_optional(
+                "deepmd", package="deepmd-kit", purpose="evaluate a DeepMD model"
+            ).DeepPotential
             self.dp = DeepPotential(self.model_path)
             if self.type_dict is None:
                 self.type_dict = dict(

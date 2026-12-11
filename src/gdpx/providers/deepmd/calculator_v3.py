@@ -12,7 +12,7 @@ from ase.calculators.calculator import (
     PropertyNotImplementedError,
     all_changes,
 )
-from deepmd.infer import DeepPot
+from ..optional import import_optional
 
 if TYPE_CHECKING:
     from ase import Atoms
@@ -110,6 +110,9 @@ class DP(Calculator):
             self.atoms = atoms.copy()
 
         if self.dp is None:
+            DeepPot = import_optional(
+                "deepmd.infer", package="deepmd-kit", purpose="evaluate a DeepMD model"
+            ).DeepPot
             self.dp = DeepPot(
                 self.model_path,
                 neighbor_list=self.neighbor_list,
