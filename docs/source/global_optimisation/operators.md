@@ -38,9 +38,9 @@ Molecule-wise operators require explicit seed tags. Their grouping settings do
 not constrain bonds during relaxation. GA currently rejects
 `system.search_units.connectivity.rebuild: true`; automatic connectivity
 rebuilding is documented in the {doc}`BH operator guide <bh/operators/index>`.
-Operators default to `scope: active`; use `scope: buffer` or
-`scope: "active or buffer"` to change their selection. `group` remains a
-compatibility alias. The old per-operator key `use_tags` is still rejected.
+Operators default to `scope: active`. Explicit selections can narrow active;
+`environ` is excluded and `buffer` is empty. `group` remains a compatibility alias.
+The old per-operator key `use_tags` is still rejected.
 
 The standard GA operator interfaces are gdpx-owned implementations inspired
 by the algorithms and configuration surface in ASE-GA 1.0.3. They use explicit

@@ -53,9 +53,8 @@ SA validates these tags before initial minimisation and preserves them through
 MD, snapshot selection, and minimisation, restoring them when backends omit them.
 Untagged inputs are rejected rather than assigned implicit search membership.
 
-Structural comparators default to the active search-space group, which defaults
-to nonzero-tag atoms. Configure `system.search_space` to give manually prepared
-structures explicit active and buffer selections; see
+Structural comparators default to the active search-space group: nonzero-tag
+atoms. Tag-zero atoms belong to environ; buffer is empty. See
 {ref}`population settings <global-optimisation-population>`. Runtime constraints
 control motion and must select the same fixed atoms in both stages; they do not
 assign tags. Resuming an untagged saved input requires

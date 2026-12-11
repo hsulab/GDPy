@@ -17,8 +17,8 @@ not establish suitability for equilibrium MC.
 
 ## operator scope
 
-Operators default to `scope: active`. Use `scope: buffer` or
-`scope: "active or buffer"` where supported. `environ` cannot be modified directly;
+Operators default to `scope: active`. Explicit selections can narrow active.
+`buffer` is empty and `environ` cannot be modified directly;
 runtime constraints further restrict motion. The former `group` argument remains
 an alias; conflicting `scope` and `group` values are rejected. Acceptor-site
 filters are intersected with the operator scope.

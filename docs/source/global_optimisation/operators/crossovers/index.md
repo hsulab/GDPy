@@ -11,12 +11,11 @@ Crossovers create an offspring from two selected parents.
 `cut_and_splice` is the only supported crossover method, including for isolated
 clusters, supported structures, and bulk systems.
 
-Crossover selects the `active` group from `system.search_space` by default,
-excluding frozen atoms. Set the crossover's `group` expression to override it,
-for example `group: "active or buffer"`. Atoms outside the selected group are
-retained from the first parent. No `n_top` setting is required or accepted.
+Crossover selects the `active` group from `population.search_space.groups`,
+excluding frozen atoms. An explicit `group` expression can narrow this selection.
+Atoms outside the selected group are retained from the first parent. No `n_top` setting is required or accepted.
 
-Without an explicit search space, active atoms have nonzero tags. Fragment
+Active atoms have nonzero tags. Fragment
 identity remains controlled by the effective `search_unit_kind`: with `molecule`, a
 selection must include complete tagged fragments. The standard multi_move and mirror
 mutations use the same group-selection policy.

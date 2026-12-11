@@ -19,7 +19,7 @@ system:
 
 The expression is evaluated on the original structure; index/ID selectors
 refer to original atom indices. Use ``active and (symbol O)`` to narrow the
-active group, or `active or buffer` to include the buffer. An explicit expression
+active group, or `active or environ` to include the substrate. An explicit expression
 can include zero-tag or frozen reference atoms. Empty selections raise an error.
 `n_top` is no longer accepted in population comparator inputs.
 Energy gates always use the complete candidate energy. In a `combined`

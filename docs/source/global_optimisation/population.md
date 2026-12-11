@@ -43,6 +43,8 @@ population:
   objective:
     target: energy
 
+  constraints: []
+
   search_space:
     periodic: false
     composition: {Cu: 8}
@@ -51,6 +53,7 @@ population:
     groups:
       active: "not tag 0"
       buffer: null
+      environ: "tag 0"
     particles:
       kind: molecule
       connectivity:
@@ -128,6 +131,37 @@ These reference values are illustrative, in eV per species. Formation energy is
 `cohesive_energy`, which counts individual elements instead of tagged species.
 Legacy `strategy.objective` remains accepted; do not specify both locations.
 
+## constraints
+
+`population.constraints` defaults to `[]`. With a substrate, `fix_atoms` freezes
+selected substrate atoms throughout the search:
+
+```yaml
+population:
+  constraints:
+    - name: fix_atoms
+      group: "zbot 2"
+  search_space:
+    substrate: substrate.xyz
+```
+
+The {doc}`group expression <../groups-and-constraints>` is evaluated once on the
+original substrate. Even spatial selections such as `zbot` become fixed atom
+indices; they are not reevaluated after relaxation. Constrained atoms must belong
+to the substrate (`environ`). Complete seed structures must retain the substrate
+first, in its original atom order.
+
+If runtime `executor.parameters.setup.constraint` is omitted, these indices are supplied
+automatically. An explicit runtime constraint takes precedence and must include
+all population-frozen atoms; it may freeze additional atoms. SA simulation and
+minimisation must select the same indices. Runtime selections are resolved on
+each calculation's input and retained through relaxation and calculation restart.
+
+Before submission and after evaluation, frozen atoms are checked against their
+original positions with a tolerance of 10⁻⁶ Å, allowing periodic wrapping. Changed
+identity, cell, periodicity, or frozen positions raise an error; coordinates are
+never repaired silently. The saved reference is also checked on search restart.
+
 ## search_space
 
 ### periodic
@@ -140,7 +174,9 @@ clusters, as in this example.
 
 `composition` defines particles to generate. With a `substrate`, these particles
 are added to the support; without one, they form the complete structure.
-Builders inherit these settings unless overridden locally.
+Builders inherit these settings unless overridden locally. The supplied substrate
+must have no tags or all-zero tags; nonzero tags raise an error. Generated
+particles use nonzero tags.
 
 `cell` defines the simulation cell. A substrate supplies its cell when this is
 omitted. If both are supplied, a missing substrate cell is filled without scaling
@@ -161,29 +197,18 @@ for operator overrides, supported particle kinds, and connectivity rebuilding.
 
 ### groups
 
-`groups` is optional. Omit it to use nonzero-tag atoms as active and an empty
-buffer. Set it to customise atom roles independently of fragment identity,
-using {doc}`group expressions <../groups-and-constraints>`.
+`groups` is optional and documents fixed roles; alternative definitions are rejected.
 
-- `active`: atoms selected by default by search operators and structural
-  comparators. If omitted or null, it selects nonzero-tag atoms; legacy untagged
-  GA/BH structures fall back to all atoms. Population SA requires explicit tags.
-- `buffer`: atoms available to operators that explicitly include them. Omitted
-  or null means an empty group.
-- `environ`: the derived complement of active and buffer. It is not configurable.
-  Operators retain these atoms without directly modifying them, but they may move
-  during relaxation unless constrained by the runtime.
+| Group | Selection | Search behaviour |
+| --- | --- | --- |
+| `active` | `not tag 0` | Selected by default by operators and structural comparators. |
+| `buffer` | `null` (empty) | Reserved; currently contains no atoms. |
+| `environ` | `tag 0` | Retained without direct modification by proposals. |
 
 :::{note}
-Active and buffer must not overlap. Operators default to active; supported operators
-can select active, buffer, or both. Runtime constraints control which atoms can move.
+Tag substrate atoms zero and searched atoms nonzero. Runtime constraints control
+mobility: unconstrained environ atoms can move during relaxation.
 :::
-
-Group membership stays fixed during search and restart, independently of fragment
-tags. Newly inserted atoms join active.
-
-Use runtime `constraint` to freeze atoms. SA simulation and minimisation must
-constrain the same atoms.
 
 ### restraints
 
@@ -276,11 +301,11 @@ a different group:
 population:
   comparator:
     method: interatomic_distance
-    group_expression: "active or buffer"
+    group_expression: "active or environ"
 ```
 
 An explicit comparator selection replaces the default active selection, so it
-can include buffer, environ, or frozen reference atoms. Energy comparisons
+can include environ or frozen reference atoms. Energy comparisons
 continue to use the complete candidate energy.
 
 Population membership is rebuilt using this simplified Python logic:

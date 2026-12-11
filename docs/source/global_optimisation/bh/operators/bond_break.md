@@ -7,7 +7,7 @@ The remaining fragment stays in place during the proposal:
 
 ```yaml
 - method: bond_break
-  scope: active  # Default; use "active or buffer" to include buffer.
+  scope: active
   particles: [H2O]
   detach:
     fragment: H

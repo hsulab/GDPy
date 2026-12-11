@@ -26,7 +26,7 @@ atoms stay stationary. Its old bonds may break during this move.
 ## attach
 
 `attach.group` selects stationary sites, intersected with operator scope
-(`active` by default). Use `scope: "active or buffer"` to include buffer sites.
+(`active` by default). Substrate (`environ`) sites are excluded.
 Sites can be fixed by runtime constraints and can lie outside the moving
 particle's region. The moving atom and sites already bonded to it are excluded.
 

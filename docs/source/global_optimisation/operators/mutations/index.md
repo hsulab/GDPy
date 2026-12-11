@@ -4,8 +4,8 @@
 
 Mutations modify one candidate to create structural or compositional variation.
 In population searches they default to the `active` group from
-`system.search_space`. Override `group`, for example with `"active or buffer"`,
-to include buffer atoms. Frozen atoms are excluded from movement regardless
+`population.search_space.groups`. Explicit selections can narrow active;
+environ atoms are excluded. Frozen atoms are excluded from movement regardless
 of the selected group. Fragment-preserving operators require complete fragments
 in their selection.
 
@@ -15,7 +15,7 @@ in their selection.
 | {ref}`multi_move <ga-multi-move-mutation>` | Randomly displaces a fraction of the optimised atoms or tagged fragments while enforcing minimum distances. |
 | `soft` | Displaces the structure along a smooth low-frequency mode generated from its local geometry. |
 | `strain` | Applies a random strain to the cell. It is intended for variable-cell searches and respects configured cell bounds. |
-| `bounce` | Selects a tagged atom and moves it using neighbour repulsion. The move can be directionally biased and can target either mobile particles or a selected buffer group. |
+| `bounce` | Selects a tagged atom and moves it using neighbour repulsion. The move can be directionally biased and can target selected mobile particles. |
 | `cluster_rattle` | Finds connected clusters using the atomic graph and translates selected clusters as rigid units in random directions. |
 | `cluster_rotation` | Finds graph-connected clusters and rotates selected clusters as rigid units about a fixed or random axis. |
 | {ref}`exchange <ga-exchange-mutation>` | Inserts or removes atoms or molecular fragments for variable-composition searches. |
