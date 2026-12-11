@@ -29,6 +29,14 @@ The builder parameters:
 
   > Random seed for the random generator. Use the same seed to reproduce results.
 
+## output templates
+
+`random_structure_improved.build_templates()` returns one dummy `Atoms` object
+per allowed composition/substrate combination. Atomic-number order, tags, cell,
+PBC, and sorting match `run()`. Positions are all zero and are ignored when
+matching seeds. No random placement or geometry checks run, and the builder's
+random state is unchanged.
+
 ## geometric restraints
 
 `random_structure_improved` accepts the same typed `restraints` used by the

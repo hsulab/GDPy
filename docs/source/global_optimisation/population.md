@@ -179,6 +179,11 @@ Its `region` places particles in a sphere of radius 3 Å centred at
 `[10, 10, 10]` Å. See the {doc}`builder guide <../builders/index>` for other
 generators and {doc}`genetic-algorithm` for completion settings.
 
+Before calculations, GDPy checks every direct seed against the output templates
+of `random_structure_improved` builders. Atomic-number order, tags, periodicity,
+and cells must match; positions are ignored. Templates use the builder's sorting
+settings without random placement. Errors identify the builder and seed.
+
 ## comparator
 
 `comparator` determines whether structures are similar, preventing duplicates
