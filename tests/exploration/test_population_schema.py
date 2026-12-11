@@ -139,3 +139,23 @@ def test_shared_contact_count_restraint():
                                        distance={'min':0.,'max':1.5},scope='all_atoms')])
     atoms=Atoms('Cu2',positions=[[0,0,0],[1,0,0]],cell=[10]*3,tags=[1,2])
     assert not validate_restraints(atoms,restraint)
+
+
+def test_complete_population_example_constructs_and_evaluates(tmp_path):
+    import yaml
+    from pathlib import Path
+    from gdpx.exploration.factory import create_exploration
+    root=Path(__file__).resolve().parents[2]
+    recipe=yaml.safe_load((root/'examples/global_optimisation/genetic_algorithm/population.yaml').read_text())
+    recipe['population']['search_size']['initial']['total_size']=2
+    recipe['population']['search_size']['initial']['builder_allocations'][0]['size']=2
+    engine=create_exploration(recipe)[0]
+    engine.directory=tmp_path/'search'
+    runtime=yaml.safe_load((root/'examples/global_optimisation/runtimes/emt.yaml').read_text())
+    runtime['executor']['parameters']['stop']['steps']=2
+    engine.register_runtime(runtime)
+    frames=engine.population_config._prepare_initial_population(engine.builders)
+    assert len(frames)==2
+    assert all(frame.get_chemical_formula()=='Cu7Ni6' for frame in frames)
+    engine.materialize_worker()
+    engine.run()

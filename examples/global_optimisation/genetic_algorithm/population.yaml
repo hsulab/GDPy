@@ -1,0 +1,56 @@
+method: global_optimisation
+random_seed: 7
+population:
+  search_space:
+    periodic: true
+    composition: {Cu: 7, Ni: 6}
+    cell: [20.0, 20.0, 20.0]
+    groups:
+      active: "not tag 0"
+      buffer: "tag 0"
+    particles:
+      kind: molecule
+      connectivity:
+        rebuild: false
+        bond_scale: 1.2
+        bond_overrides: {}
+  search_size:
+    initial:
+      total_size: 4
+      builder_allocations:
+        - builder: random
+          size: 4
+    generation:
+      total_size: 2
+    retained: 4
+  builders:
+    random:
+      method: random_structure_improved
+      region:
+        method: sphere
+        origin: [10.0, 10.0, 10.0]
+        radius: 3.0
+  comparator:
+    method: interatomic_distance
+strategy:
+  method: genetic_algorithm
+  convergence:
+    generation: 1
+  operators:
+    crossover:
+      method: cut_and_splice
+    mutation:
+      - method: multi_move
+        probability: 0.5
+      - method: multi_swap
+        particles: [Cu, Ni]
+        probability: 0.5
+  reproduction:
+    size: 2
+    mutation_probability: 0.5
+  mutation:
+    size: 0
+  completion:
+    builders:
+      - name: random
+        proportion: 1.0

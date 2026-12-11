@@ -72,7 +72,7 @@ def test_identical_population_can_be_used_by_both_strategies():
 
 @pytest.mark.parametrize("change,message", [
     (lambda c: c.pop("strategy"), "strategy mapping"),
-    (lambda c: c.update(population=c.pop("system")), "population -> system"),
+    (lambda c: c.update(population=c["system"]), "not both"),
     (lambda c: c.update(convergence=c["strategy"].pop("convergence")), "convergence -> strategy.convergence"),
     (lambda c: c.update(objective={"target": "energy"}), "objective -> strategy.objective"),
     (lambda c: c.update(use_archive=False), "use_archive -> strategy.use_archive"),

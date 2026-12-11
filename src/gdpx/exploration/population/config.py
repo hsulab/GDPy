@@ -171,7 +171,7 @@ class PopulationConfig:
             raise ValueError("Global-optimisation system requires a non-empty 'builders' mapping.")
         if not all(isinstance(name, str) and name for name in configs):
             raise ValueError("Population builder names must be non-empty strings.")
-        reference = params.get("reference_builder", "init" if "init" in configs else next(iter(configs)))
+        reference = params.get("reference_builder", "init" if "init" in configs or not self.modern_layout else next(iter(configs)))
         if not isinstance(reference, str) or reference not in configs:
             raise ValueError(
             "system.reference_builder must name one of system.builders; "
@@ -192,7 +192,9 @@ class PopulationConfig:
                     from gdpx.sampling.restraints import normalise_restraints
                     self.builder_restraints[name] = normalise_restraints(local)
                     if config.get('method') in {'random_bulk', 'random_structure_improved', 'adsorbate_insertion'}:
-                        config['covalent_ratio'] = [0., 1e6]
+                        # Reject unavoidable collisions during placement; isolation is checked on complete structures.
+                        lower = max((r['covalent_ratio'][0] for r in self.builder_restraints[name] if r['name'] == 'geometric'), default=0.)
+                        config['covalent_ratio'] = [lower, 1e6]
                         if config.get('method') == 'random_bulk':
                             config['test_too_far'] = False
                 old = {"pbc", "use_tags"} & config.keys()
