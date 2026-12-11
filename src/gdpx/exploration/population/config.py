@@ -220,6 +220,8 @@ class PopulationConfig:
             builder.rng = streams.get(f"builder/{name}")
             self.builders[name] = builder
         if self.modern_layout:
+            from .preflight import preflight_builders
+            preflight_builders(self)
             for name, builder in self.builders.items():
                 original_run = builder.run
                 builder._population_source_run = original_run
@@ -325,7 +327,8 @@ class PopulationConfig:
             )
         return frames
 
-    def validate_candidate(self, atoms: Atoms, source: str, index: Optional[int] = None, *, reset_search_space=False) -> None:
+    def validate_candidate(self, atoms: Atoms, source: str, index: Optional[int] = None, *, reset_search_space=False,
+                           resolve_search_space=True) -> None:
         """Validate population-wide system invariants for a candidate."""
         location = source if index is None else f"{source} candidate {index}"
         expected_pbc = np.full(3, self.periodic, dtype=bool)
@@ -349,7 +352,8 @@ class PopulationConfig:
                     "for mobile fragments when explicit search tags are required."
                 )
 
-        self.search_space.resolve(atoms, reset=reset_search_space)
+        if resolve_search_space:
+            self.search_space.resolve(atoms, reset=reset_search_space)
 
     @staticmethod
     def _require_builders(builders: Mapping, names) -> None:
