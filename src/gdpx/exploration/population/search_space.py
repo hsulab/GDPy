@@ -105,7 +105,7 @@ class SearchSpace:
                 raise ValueError('Runtime constraint selects an atom index outside the candidate.')
             missing = sorted(required - selected)
             if missing:
-                raise ValueError(f'Runtime constraint must be a superset of population.constraints; '
+                raise ValueError(f'Runtime constraints must be a superset of search_space.constraints; '
                                  f'missing atom indices {missing}.')
         if selections and any(value != selections[0] for value in selections[1:]):
             raise ValueError('Inconsistent runtime constraints: SA simulation and minimisation '

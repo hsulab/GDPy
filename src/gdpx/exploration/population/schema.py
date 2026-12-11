@@ -2,11 +2,13 @@
 import copy
 from collections.abc import Mapping
 
-SPACE_KEYS = {'periodic', 'substrate', 'composition', 'cell', 'groups', 'particles', 'restraints', 'thanos'}
+SPACE_KEYS = {'periodic', 'substrate', 'composition', 'cell', 'groups', 'particles', 'constraints', 'restraints', 'thanos'}
 
 
 def normalise_population(params):
     result = copy.deepcopy(dict(params))
+    if 'constraints' in result:
+        raise ValueError('Move population.constraints under population.search_space.constraints.')
     modern = 'search_size' in result or bool(set(result.get('search_space', {})) & SPACE_KEYS)
     if not modern:
         return result, False

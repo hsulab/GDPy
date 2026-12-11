@@ -24,7 +24,7 @@ def fixed(group='zbot 1'):
 
 def runtime(expression=None):
     return {'executor': {'provider': 'ase', 'method': 'min', 'parameters': {
-        'setup': {'constraint': expression}, 'stop': {'steps': 2, 'fmax': .1}}}}
+        'setup': {} if expression is None else {'constraints': [{'name': 'fix_atoms', 'group': expression}]}, 'stop': {'steps': 2, 'fmax': .1}}}}
 
 
 @pytest.mark.parametrize('settings', [dict(name='fix_atoms', group='index 0'),
@@ -66,7 +66,7 @@ def test_runtime_precedence_superset_and_sa_consistency():
     policy = SearchSpace()
     policy.population_constraints = constraints
     injected = constraints.prepare_runtime(runtime())
-    assert injected['executor']['parameters']['setup']['constraint'] == 'index 0'
+    assert injected['executor']['parameters']['setup']['constraints'] == [{'name': 'fix_atoms', 'group': 'index 0'}]
     explicit = runtime('index 0 2')
     assert constraints.prepare_runtime(explicit) == explicit
     policy.bind_runtime(explicit)
@@ -104,8 +104,8 @@ def test_search_keeps_substrate_fixed_and_restarts(tmp_path, method):
     write(path, substrate())
     seed = tmp_path/'seed.xyz'
     write(seed, candidate())
-    population = dict(search_space=dict(substrate=str(path), composition={'Cu': 1}, restraints=[]),
-        constraints=[{'name': 'fix_atoms', 'group': 'zbot 1'}],
+    population = dict(search_space=dict(substrate=str(path), composition={'Cu': 1}, restraints=[],
+        constraints=[{'name': 'fix_atoms', 'group': 'zbot 1'}]),
         search_size=dict(initial={'total_size': 1}, generation={'total_size': 1}),
         builders={'seed': {'method': 'direct', 'frames': str(seed)}})
     strategy = dict(method=method, convergence={'generation': 1})
@@ -147,8 +147,8 @@ def test_moved_result_is_rejected_before_scoring(tmp_path, monkeypatch, method):
     write(support_path, substrate())
     write(seed_path, candidate())
     config = dict(method='global_optimisation', random_seed=42,
-        population=dict(search_space=dict(substrate=str(support_path), composition={'Cu': 1}, restraints=[]),
-            constraints=[{'name': 'fix_atoms', 'group': 'zbot 1'}],
+        population=dict(search_space=dict(substrate=str(support_path), composition={'Cu': 1}, restraints=[],
+            constraints=[{'name': 'fix_atoms', 'group': 'zbot 1'}]),
             search_size=dict(initial={'total_size': 1}, generation={'total_size': 1}),
             builders={'seed': {'method': 'direct', 'frames': str(seed_path)}}),
         strategy=dict(method=method, convergence={'generation': 0}))
@@ -197,3 +197,53 @@ def test_saved_candidates_are_verified_on_restart(tmp_path):
 
 def test_group_can_select_all_environ_atoms():
     assert fixed('environ').indices == [0, 1]
+
+
+def test_constraints_location_and_roundtrip(tmp_path):
+    from gdpx.exploration.population.config import PopulationConfig
+    support = tmp_path / 'substrate.xyz'
+    write(support, substrate())
+    settings = [dict(name='fix_atoms', group='zbot 1')]
+    config = dict(search_space=dict(substrate=str(support), composition={'Cu': 1}, constraints=settings),
+                  search_size=dict(initial={'total_size': 1}, generation={'total_size': 1}))
+    population = PopulationConfig(config)
+    assert population.constraints.indices == [0]
+    from gdpx.exploration.factory import create_exploration
+    engine = create_exploration(dict(method='global_optimisation', population=config,
+        strategy=dict(method='basin_hopping', convergence={'generation': 0},
+                      steps_per_chain=1, operators=[{'method': 'multi_move'}])))
+    restored = engine.population_config.serialise(config)
+    assert restored['search_space']['constraints'] == settings
+    assert 'constraints' not in restored
+    assert PopulationConfig(restored).constraints.indices == [0]
+    config['constraints'] = config['search_space'].pop('constraints')
+    with pytest.raises(ValueError, match='Move population.constraints'):
+        PopulationConfig(config)
+
+
+def test_explicit_empty_runtime_cannot_override_required_frozen_atoms():
+    constraints = fixed()
+    rt = runtime()
+    rt['executor']['parameters']['setup']['constraints'] = []
+    assert constraints.prepare_runtime(rt) == rt
+    policy = SearchSpace()
+    policy.population_constraints = constraints
+    policy.bind_runtime(rt)
+    with pytest.raises(ValueError, match='superset'):
+        policy.fixed_indices(candidate())
+
+
+@pytest.mark.parametrize('expression,valid', [('index 0 2', True), ('index 1', False)])
+def test_runtime_shorthand_enforces_population_superset(expression, valid):
+    constraints = fixed()
+    rt = runtime()
+    rt['executor']['parameters']['setup'] = {'constraint': expression}
+    assert constraints.prepare_runtime(rt) == rt
+    policy = SearchSpace()
+    policy.population_constraints = constraints
+    policy.bind_runtime(rt)
+    if valid:
+        assert policy.fixed_indices(candidate()) == [0, 2]
+    else:
+        with pytest.raises(ValueError, match='superset'):
+            policy.fixed_indices(candidate())

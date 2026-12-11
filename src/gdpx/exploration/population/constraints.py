@@ -3,7 +3,6 @@ import copy
 import json
 import os
 import tempfile
-from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +11,7 @@ from ase.geometry import find_mic
 
 from gdpx.structures.groups import evaluate_group_expression
 from gdpx.providers.configuration import EXECUTOR_PARAMETER_SECTIONS
+from gdpx.providers.constraints import fixed_atom_groups
 
 
 class PopulationConstraints:
@@ -20,27 +20,22 @@ class PopulationConstraints:
     def __init__(self, settings, substrate):
         if settings is None:
             settings = []
-        if not isinstance(settings, list):
-            raise ValueError('population.constraints must be a list of fix_atoms mappings.')
+        groups = fixed_atom_groups(settings)
         self.settings = copy.deepcopy(settings)
         self.substrate = substrate.copy() if substrate is not None else None
         self.indices = []
         if not settings:
             return
         if substrate is None:
-            raise ValueError('population.constraints requires search_space.substrate.')
+            raise ValueError('search_space.constraints requires search_space.substrate.')
         if np.any(substrate.get_tags() != 0):
             raise ValueError('A constrained substrate must use tag 0 for all its atoms.')
         from .search_space import set_membership
         set_membership(self.substrate, dict(active=np.zeros(len(substrate), bool),
                                             buffer=np.zeros(len(substrate), bool)))
         selected = set()
-        for item in settings:
-            if not isinstance(item, Mapping) or set(item) != {'name', 'group'} or item['name'] != 'fix_atoms':
-                raise ValueError('population.constraints supports only {name: fix_atoms, group: expression}.')
-            if not isinstance(item['group'], str) or not item['group'].strip():
-                raise ValueError('fix_atoms.group must be a non-empty substrate group expression.')
-            indices = evaluate_group_expression(self.substrate, item['group'])
+        for group in groups:
+            indices = evaluate_group_expression(self.substrate, group)
             if not indices or any(i < 0 or i >= len(substrate) for i in indices):
                 raise ValueError('fix_atoms.group must select atoms within the supplied substrate.')
             selected.update(indices)
@@ -88,8 +83,9 @@ class PopulationConstraints:
         parameters = result['executor'].setdefault('parameters', {})
         setup = parameters.setdefault('setup', {}) if set(parameters) & EXECUTOR_PARAMETER_SECTIONS else parameters
         fixed = 'index ' + ' '.join(map(str, self.indices))
-        if setup.get('constraint') is None:
-            setup['constraint'] = fixed
+        if 'constraints' not in setup and setup.get('constraint') is None:
+            setup.pop('constraint', None)
+            setup['constraints'] = [dict(name='fix_atoms', group=fixed)]
         return result
 
     def bind_directory(self, directory):

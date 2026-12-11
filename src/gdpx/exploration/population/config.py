@@ -97,7 +97,7 @@ class PopulationConfig:
             from .construction import ConstructionSpace
             self.construction = ConstructionSpace(self.public_space, self.periodic)
         from .constraints import PopulationConstraints
-        self.constraints = PopulationConstraints(params.get('constraints'),
+        self.constraints = PopulationConstraints(self.public_space.get('constraints'),
             self.construction.substrate if self.construction is not None else None)
         self.search_space.population_constraints = self.constraints
         self.comparator_config = copy.deepcopy(params.get("comparator", {"method": "interatomic_distance"}))
