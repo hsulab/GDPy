@@ -140,6 +140,9 @@ class PopulationBasedExploration(BaseExploration):
         self.builders = self.population_config.initialise_builders(population, self.random_streams)
         self.reference_builder_name = self.population_config.reference_builder_name
         self.generator = self.builders[self.reference_builder_name]
+        if self.population_config.modern_layout:
+            self.generator = self.population_config.construction.search_reference(
+                self.builders, self.generator, self.random_seed)
         self.worker = None
 
     def _prepare_search_runtime(self, runtime):

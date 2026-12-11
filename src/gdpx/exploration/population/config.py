@@ -87,6 +87,10 @@ class PopulationConfig:
         self.search_space = SearchSpace(params.get("search_space"))
         self.periodic = self._boolean_setting(params, "periodic", True)
         self._configure_search_units(params)
+        self.construction = None
+        if self.modern_layout:
+            from .construction import ConstructionSpace
+            self.construction = ConstructionSpace(self.public_space, self.periodic)
         self.comparator_config = copy.deepcopy(params.get("comparator", {"method": "interatomic_distance"}))
         thanos = params.get("thanos")
         self.extinct_callbacks = None
@@ -176,6 +180,8 @@ class PopulationConfig:
             seed = streams.seed(f"builder/{name}")
             if isinstance(config, Mapping):
                 config = copy.deepcopy(dict(config))
+                if self.construction is not None:
+                    config = self.construction.builder_config(config)
                 old = {"pbc", "use_tags"} & config.keys()
                 if old:
                     raise ValueError(
@@ -198,6 +204,17 @@ class PopulationConfig:
                 builder.use_tags = True
             builder.rng = streams.get(f"builder/{name}")
             self.builders[name] = builder
+        if self.modern_layout:
+            for builder in self.builders.values():
+                original_run = builder.run
+                def run(*args, _run=original_run, **kwargs):
+                    frames = _run(*args, **kwargs)
+                    frames = [frames] if isinstance(frames, Atoms) else frames or []
+                    output = [frame.copy() for frame in frames]
+                    for frame in output:
+                        self.construction.prepare_candidate(frame)
+                    return output
+                builder.run = run
         self._require_builders(self.builders, [a["builder"] for a in self.initial_builder_allocations])
         return self.builders
 
@@ -211,7 +228,7 @@ class PopulationConfig:
         result["comparator"] = copy.deepcopy(self.comparator_config)
         result["builders"] = {}
         for name, builder in self.builders.items():
-            config = copy.deepcopy(builder.as_dict())
+            config = copy.deepcopy(self.resolved_params['builders'][name]) if self.modern_layout and isinstance(self.resolved_params['builders'][name], Mapping) else copy.deepcopy(builder.as_dict())
             config.pop("pbc", None)
             config.pop("use_tags", None)
             result["builders"][name] = config

@@ -46,3 +46,61 @@ def test_completion_builder_list():
         {'builder':'random','proportion':.75}, {'builder':'seeds','proportion':.25}]
     for value in [['random'], [], [{'name':'x','proportion':float('inf')}], [{'name':'x'},{'name':'x'}]]:
         with pytest.raises(ValueError): completion_builders(value)
+
+
+def test_construction_cell_fallback_and_conflict(tmp_path):
+    import numpy as np
+    from ase import Atoms
+    from ase.io import write
+    from gdpx.exploration.population.construction import ConstructionSpace
+    seed=Atoms('Cu', positions=[[1,2,3]])
+    path=tmp_path/'substrate.xyz'
+    write(path,seed)
+    space=ConstructionSpace(dict(substrate=str(path),cell=[10,10,10],composition={'Ni':2}), True)
+    assert np.allclose(space.substrate.cell.lengths(),10)
+    np.testing.assert_array_equal(space.substrate.positions,seed.positions)
+    builder=space.builder_config({'method':'random_structure_improved'})
+    assert builder['composition']=={'Ni':2}
+    assert len(builder['substrates'][0])==1
+    seed.set_cell([11,10,10])
+    with pytest.raises(ValueError,match='conflicts'):
+        space.prepare_candidate(seed)
+    with pytest.raises(ValueError,match='cannot inherit'):
+        space.builder_config({'method':'random_bulk'})
+
+
+def test_variable_bulk_cell_inheritance():
+    from gdpx.exploration.population.construction import ConstructionSpace
+    space=ConstructionSpace({'composition':{'Cu':4},'cell':{'volume':48.,'bounds':{'a':[3.,6.]}}},True)
+    result=space.builder_config({'method':'random_bulk'})
+    assert result['box']['volume']==48.
+    assert result['composition']=={'Cu':4}
+    with pytest.raises(ValueError,match='requires a fixed cell'):
+        space.builder_config({'method':'random_structure_improved'})
+
+
+def test_full_ga_population_roundtrip(tmp_path):
+    from ase import Atoms
+    from ase.io import write
+    from gdpx.exploration.factory import create_exploration
+    path=tmp_path/'seed.xyz'
+    write(path,Atoms('Cu2',positions=[[1,1,1],[3.5,1,1]],cell=[10]*3,pbc=True,tags=[1,2]))
+    definition=config()
+    definition['search_space']=dict(periodic=True,cell=[10]*3,composition={'Cu':2})
+    definition['builders']={'random':dict(method='direct',frames=str(path))}
+    recipe=dict(method='global_optimisation',population=definition,strategy=dict(
+        method='genetic_algorithm',convergence={'generation':1},
+        operators={'mutation':{'method':'multi_move','particle_kind':'atom'}},
+        completion={'builders':[{'name':'random'}]}))
+    engine=create_exploration(recipe)[0]
+    assert engine.generator.name=='search_space'
+    assert engine.generation_manager.completion_builder_proportions[0]['proportion']==1.
+    import yaml
+    from pathlib import Path
+    engine.register_runtime(yaml.safe_load((Path(__file__).resolve().parents[2]/"examples/global_optimisation/runtimes/emt.yaml").read_text()))
+    saved=engine.as_dict()
+    assert 'population' in saved and 'system' not in saved
+    runtime=saved.pop("runtime")
+    again=create_exploration(saved)[0]
+    again.register_runtime(runtime)
+    assert again.population_config.init_size==2
