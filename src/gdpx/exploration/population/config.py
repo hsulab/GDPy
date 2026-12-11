@@ -87,6 +87,9 @@ class PopulationConfig:
         self.search_space = SearchSpace(params.get("search_space"))
         self.periodic = self._boolean_setting(params, "periodic", True)
         self._configure_search_units(params)
+        from gdpx.sampling.restraints import normalise_restraints
+        self.restraints = normalise_restraints(self.public_space.get('restraints') if self.modern_layout else None)
+        self.builder_restraints = {}
         self.construction = None
         if self.modern_layout:
             from .construction import ConstructionSpace
@@ -182,6 +185,16 @@ class PopulationConfig:
                 config = copy.deepcopy(dict(config))
                 if self.construction is not None:
                     config = self.construction.builder_config(config)
+                    # One shared postconstruction evaluator owns validity checks.
+                    local = config.pop('restraints', self.restraints)
+                    if 'covalent_ratio' in config:
+                        local = [dict(name='geometric', covalent_ratio=config.pop('covalent_ratio'))] + [item for item in local if item.get('name') != 'geometric']
+                    from gdpx.sampling.restraints import normalise_restraints
+                    self.builder_restraints[name] = normalise_restraints(local)
+                    if config.get('method') in {'random_bulk', 'random_structure_improved', 'adsorbate_insertion'}:
+                        config['covalent_ratio'] = [0., 1e6]
+                        if config.get('method') == 'random_bulk':
+                            config['test_too_far'] = False
                 old = {"pbc", "use_tags"} & config.keys()
                 if old:
                     raise ValueError(
@@ -205,15 +218,18 @@ class PopulationConfig:
             builder.rng = streams.get(f"builder/{name}")
             self.builders[name] = builder
         if self.modern_layout:
-            for builder in self.builders.values():
+            for name, builder in self.builders.items():
                 original_run = builder.run
-                def run(*args, _run=original_run, **kwargs):
+                builder._population_source_run = original_run
+                def run(*args, _run=original_run, _restraints=self.builder_restraints.get(name, self.restraints), **kwargs):
                     frames = _run(*args, **kwargs)
                     frames = [frames] if isinstance(frames, Atoms) else frames or []
                     output = [frame.copy() for frame in frames]
                     for frame in output:
                         self.construction.prepare_candidate(frame)
-                    return output
+                    from gdpx.sampling.restraints import validate_restraints
+                    return [frame for frame in output if validate_restraints(
+                        frame, _restraints, self.search_space.select(frame), use_fragments=self.use_fragments)]
                 builder.run = run
         self._require_builders(self.builders, [a["builder"] for a in self.initial_builder_allocations])
         return self.builders

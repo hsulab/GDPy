@@ -13,6 +13,15 @@ def normalise_restraints(value=None):
         raise ValueError('restraints must be a list.')
     result = []
     for item in value:
+        if isinstance(item, Mapping) and item.get('name', item.get('type')) in {'contact_count','coordination'}:
+            from gdpx.structures.geometry.restraints import parse_restraints
+            spec = dict(item)
+            kind = spec.pop('name', spec.get('type'))
+            spec['type'] = kind
+            parse_restraints([spec])
+            spec.pop('type')
+            result.append(dict(name=kind, **spec))
+            continue
         if not isinstance(item, Mapping) or item.get('name') != 'geometric':
             raise ValueError('Unknown proposal restraint; supported name: geometric.')
         if item.keys() - {'name', 'covalent_ratio', 'allow_isolated'}:
@@ -38,6 +47,13 @@ def validate_restraints(atoms, restraints, indices=None, use_fragments=True):
     distances = atoms.get_all_distances(mic=True)
     radii = covalent_radii[atoms.numbers]
     for restraint in restraints:
+        if restraint['name'] != 'geometric':
+            from gdpx.structures.geometry.restraints import parse_restraints, evaluate_restraints
+            spec = dict(restraint)
+            spec['type'] = spec.pop('name')
+            if not evaluate_restraints(atoms, parse_restraints([spec])):
+                return False
+            continue
         lo, hi = restraint['covalent_ratio']
         for group in groups:
             others = sorted(set(range(len(atoms))) - set(group))

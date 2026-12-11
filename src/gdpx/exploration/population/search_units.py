@@ -57,14 +57,14 @@ def pop_operator_search_unit(params, default):
     return value == "molecule"
 
 
-def serialise_operator_search_units(value):
+def serialise_operator_search_units(value, modern=False):
     """Canonicalize grouping overrides in either BH lists or GA operator groups."""
     if isinstance(value, list):
-        return [serialise_operator_search_units(item) for item in value]
+        return [serialise_operator_search_units(item, modern) for item in value]
     if not isinstance(value, Mapping):
         return copy.deepcopy(value)
-    result = {key: serialise_operator_search_units(item) for key, item in value.items()}
-    if "method" in result and ("use_fragments" in result or "search_unit_kind" in result):
+    result = {key: serialise_operator_search_units(item, modern) for key, item in value.items()}
+    if "method" in result and ("use_fragments" in result or "search_unit_kind" in result or "particle_kind" in result):
         use_fragments = pop_operator_search_unit(result, True)
-        result["search_unit_kind"] = "molecule" if use_fragments else "atom"
+        result["particle_kind" if modern else "search_unit_kind"] = "molecule" if use_fragments else "atom"
     return result

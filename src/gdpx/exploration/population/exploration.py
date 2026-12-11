@@ -227,7 +227,7 @@ class PopulationBasedExploration(BaseExploration):
                 strategy[key] = result.pop(key)
         from .search_units import serialise_operator_search_units
         if "operators" in strategy:
-            strategy["operators"] = serialise_operator_search_units(strategy["operators"])
+            strategy["operators"] = serialise_operator_search_units(strategy["operators"], self.population_config.modern_layout)
         system = self.population_config.serialise(population)
         reference = getattr(self, "reference_builder_name", "init")
         if reference != "init" and not self.population_config.modern_layout:

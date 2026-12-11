@@ -104,3 +104,38 @@ def test_full_ga_population_roundtrip(tmp_path):
     again=create_exploration(saved)[0]
     again.register_runtime(runtime)
     assert again.population_config.init_size==2
+
+
+def test_builder_and_operator_restraint_inheritance(tmp_path):
+    from ase import Atoms
+    from ase.io import write
+    from gdpx.exploration.factory import create_exploration
+    path=tmp_path/'seed.xyz'
+    write(path,Atoms('Cu2',positions=[[1,1,1],[1.1,1,1]],cell=[10]*3,pbc=True,tags=[1,2]))
+    definition=config()
+    definition['search_space']=dict(periodic=True,cell=[10]*3,composition={'Cu':2},restraints=[])
+    definition['builders']={'random':dict(method='direct',frames=str(path))}
+    recipe=dict(method='global_optimisation',population=definition,strategy=dict(
+        method='basin_hopping',convergence={'generation':1},steps_per_chain=1,
+        operators=[dict(method='multi_move'),dict(method='multi_move',restraints=[{'name':'geometric'}])]))
+    engine=create_exploration(recipe)
+    assert len(engine.builders['random'].run(size=1))==1
+    assert engine.operators[0].restraints==[]
+    assert engine.operators[1].restraints[0]['name']=='geometric'
+    definition['search_space'].pop('restraints')
+    definition['builders']['random']['restraints']=[]
+    engine=create_exploration(recipe)
+    assert engine.operators[0].restraints[0]['name']=='geometric'
+    assert len(engine.builders['random'].run(size=1))==1
+    definition['builders']['random'].pop('restraints')
+    engine=create_exploration(recipe)
+    assert engine.builders['random'].run(size=1)==[]
+
+
+def test_shared_contact_count_restraint():
+    from ase import Atoms
+    from gdpx.sampling.restraints import normalise_restraints,validate_restraints
+    restraint=normalise_restraints([dict(name='contact_count',pair=['Cu','Cu'],max=0,
+                                       distance={'min':0.,'max':1.5},scope='all_atoms')])
+    atoms=Atoms('Cu2',positions=[[0,0,0],[1,0,0]],cell=[10]*3,tags=[1,2])
+    assert not validate_restraints(atoms,restraint)

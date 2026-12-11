@@ -62,7 +62,7 @@ def instantiate_a_genetic_operator(
     from gdpx.sampling.restraints import reject_legacy_geometry, normalise_connectivity, bind_genetic_restraints
     if category != 'comparator':
         reject_legacy_geometry(op_params)
-        restraints = op_params.pop('restraints', None)
+        restraints = op_params.pop('restraints', specific_params.get('restraints'))
         connectivity = normalise_connectivity(op_params.pop('connectivity', None), specific_params.get('connectivity'))
         if 'graph_neigh_ratio' in op_params:
             raise ValueError('Use connectivity.bond_scale instead of graph_neigh_ratio.')

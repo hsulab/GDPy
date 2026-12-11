@@ -106,7 +106,7 @@ class ConstructionSpace:
             if hasattr(builder, '_compspec'):
                 numbers.update(builder._compspec.get_chemical_numbers())
             if builder.name == 'direct':
-                for frame in builder.run():
+                for frame in getattr(builder, '_population_source_run', builder.run)():
                     numbers.update(frame.numbers)
         if not numbers:
             return fallback

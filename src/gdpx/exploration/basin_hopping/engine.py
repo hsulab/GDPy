@@ -162,6 +162,8 @@ class BasinHopping(PopulationBasedExploration):
         # Parse monte carlo settings
         self.steps_per_chain = steps_per_chain
         operator_params = copy.deepcopy(operators)
+        for params in operator_params:
+            params.setdefault('restraints', copy.deepcopy(self.population_config.restraints))
         from ..population.search_units import pop_operator_search_unit
         grouping = [pop_operator_search_unit(params, self.population_config.use_fragments)
                     for params in operator_params]
