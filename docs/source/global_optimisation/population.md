@@ -13,25 +13,17 @@ population:
   search_space:
     periodic: false
     composition: {Cu: 8}
-    cell: [20.0, 20.0, 20.0]
+    cell: [8.0, 8.0, 8.0]
 
   search_size:
+    # Default: random_structure_improved places the composition
+    # in search_space.cell or the cell inherited from the substrate.
     initial:
       total_size: 20
-      builder_allocations:
-        - builder: random
-          size: 20
+    # The strategy produces new structures during the search.
     generation:
       total_size: 4
     retained: 8
-
-  builders:
-    random:
-      method: random_structure_improved
-      region:
-        method: sphere
-        origin: [10.0, 10.0, 10.0]
-        radius: 3.0
 ```
 
 This example starts from 20 Cu₈ clusters, retains up to 8 distinct candidates,
@@ -74,11 +66,14 @@ population:
         scope: all_atoms
 
   search_size:
+    # Default: random_structure_improved places the composition
+    # in search_space.cell or the cell inherited from the substrate.
     initial:
       total_size: 20
       builder_allocations:
         - builder: random
           size: 20
+    # The strategy produces new structures during the search.
     generation:
       total_size: 4
     retained: 8
@@ -184,8 +179,9 @@ even when they are not retained.
 
 `initial.total_size` is the number of starting structures. Each entry in
 `initial.builder_allocations` names a `builder` and the number of structures
-(`size`) it supplies. Allocation sizes must sum to `total_size`; here, all 20
-structures come from `random`. These structures are evaluated before filling the
+(`size`) it supplies. Allocation sizes must sum to `total_size`; omitting
+`builder_allocations` assigns the full initial size to the sole builder.
+Multiple builders require explicit allocations. These structures are evaluated before filling the
 first retained population.
 
 ### generation
@@ -206,7 +202,13 @@ For the search cycles, see {doc}`genetic algorithm <genetic-algorithm>`,
 `builders` defines reusable construction recipes. Initial allocations and strategy
 settings, such as GA completion, refer to these builders by name.
 
-Here, `random` inherits the Cu₈ composition and 20 Å cell from `search_space`.
+Omit `builders` to create a `random` builder from `search_space.composition`,
+`cell`, and `substrate`. Fixed cells use `random_structure_improved`, placing
+particles throughout the cell; variable-cell settings use `random_bulk`.
+A substrate supplies the cell if omitted. Set an explicit builder `region`
+to restrict placement, for example to the space above a surface.
+
+In the full example, `random` inherits the Cu₈ composition and 20 Å cell from `search_space`.
 Its `region` places particles in a sphere of radius 3 Å centred at
 `[10, 10, 10]` Å. See the {doc}`builder guide <../builders/index>` for other
 generators and {doc}`genetic-algorithm` for completion settings.

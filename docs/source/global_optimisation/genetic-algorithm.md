@@ -126,7 +126,9 @@ from those counts without duplicating candidates. Exhaustion raises an error
 without falling back to random generation. Completion offspring are recorded as
 mutations with their parent IDs and `CompletionMutation` origin.
 
-The default completion method remains `builder`, configured through
+The default completion method is `builder`. With one population builder, omit
+`completion` to use it for all remaining offspring. This includes the implicit
+`random` builder when `population.builders` is omitted. Multiple builders require
 `completion.builders`, a list of `{name: random, proportion: 1.0}` entries.
 Proportions default to 1.0 and are normalized. Do not combine builders with
 `method: mutation`. The legacy `builder_proportions` spelling remains supported.
