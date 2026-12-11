@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Mapping, Optional, Tuple
 
 from .errors import ProviderConfigurationError
+from .constraints import resolve_constraint_settings
 from .ensemble import resolve_ensemble, inherit_ensemble
 from .specs import ModifierSpec, PotentialSpec, freeze, thaw
 
@@ -57,7 +58,7 @@ def resolve_executor_parameters(parameters: Mapping[str, Any], method: Optional[
         return resolved
     sections = EXECUTOR_PARAMETER_SECTIONS.intersection(data)
     if not sections and not isinstance(data.get("ensemble"), Mapping) and method not in {"monte_carlo", "biased_monte_carlo"}:
-        return data
+        return resolve_constraint_settings(data)
     extra = set(data) - EXECUTOR_PARAMETER_SECTIONS - EXECUTOR_PARAMETER_GLOBALS
     if extra:
         raise ProviderConfigurationError(
@@ -98,7 +99,7 @@ def resolve_executor_parameters(parameters: Mapping[str, Any], method: Optional[
     optimizer = setup.pop("optimizer", None)
     if regulator is not None and optimizer is not None:
         raise ProviderConfigurationError("Executor setup cannot define both regulator and optimizer.")
-    merge(setup, "setup")
+    merge(resolve_constraint_settings(setup), "setup")
 
     if velocities is not None:
         if not isinstance(velocities, Mapping):
