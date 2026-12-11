@@ -38,3 +38,11 @@ def test_mixed_hierarchy_rejected():
     source['periodic']=True
     with pytest.raises(ValueError,match='under search_space'):
         PopulationConfig(source)
+
+
+def test_completion_builder_list():
+    from gdpx.exploration.population.schema import completion_builders
+    assert completion_builders([{'name':'random','proportion':3}, {'name':'seeds'}]) == [
+        {'builder':'random','proportion':.75}, {'builder':'seeds','proportion':.25}]
+    for value in [['random'], [], [{'name':'x','proportion':float('inf')}], [{'name':'x'},{'name':'x'}]]:
+        with pytest.raises(ValueError): completion_builders(value)

@@ -114,6 +114,11 @@ class GeneticGenerationManager:
         reproduction_params = gen_params.get("reproduction", {})
         mutation_params = gen_params.get("mutation", {})
         completion_params = gen_params.get("completion", {})
+        if isinstance(completion_params, Mapping) and 'builders' in completion_params:
+            if 'builder_proportions' in completion_params:
+                raise ValueError('Use completion.builders or legacy builder_proportions, not both.')
+            from ..population.schema import completion_builders
+            completion_params = dict(completion_params, builder_proportions=completion_builders(completion_params['builders']))
         generation_sections = (reproduction_params, mutation_params, completion_params)
         if not all(isinstance(section, Mapping) for section in generation_sections):
             raise ValueError(

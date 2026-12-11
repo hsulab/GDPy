@@ -44,3 +44,26 @@ def serialise_population(result, space):
     result['search_size'] = dict(initial=result.pop('initial'), generation=result.pop('generation'),
                                  retained=result.pop('retained_size'))
     return result
+
+
+def completion_builders(entries):
+    import math
+    if not isinstance(entries, list) or not entries:
+        raise ValueError('completion.builders must be a nonempty list of mappings.')
+    parsed = []
+    for item in entries:
+        if not isinstance(item, Mapping) or set(item) - {'name', 'proportion', 'maximum_attempts'}:
+            raise ValueError('completion.builders entries accept name, proportion, maximum_attempts.')
+        proportion = item.get('proportion', 1.0)
+        if not isinstance(proportion, (float, int)) or isinstance(proportion, bool) or not math.isfinite(proportion) or proportion <= 0:
+            raise ValueError('completion builder proportion must be finite and positive.')
+        name = item.get('name')
+        if not isinstance(name, str) or not name or any(p['builder'] == name for p in parsed):
+            raise ValueError('completion builders require distinct nonempty names.')
+        parsed.append(dict(builder=name, proportion=float(proportion),
+                           **({'maximum_attempts': item['maximum_attempts']} if 'maximum_attempts' in item else {})))
+    scale = max(item['proportion'] for item in parsed)
+    total = sum(item['proportion'] / scale for item in parsed)
+    for item in parsed:
+        item['proportion'] = (item['proportion'] / scale) / total
+    return parsed
