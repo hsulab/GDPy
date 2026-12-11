@@ -40,6 +40,9 @@ see the {doc}`global optimisation guide <index>` for a complete input.
 :caption: Full configuration
 
 population:
+  objective:
+    target: energy
+
   search_space:
     periodic: false
     composition: {Cu: 8}
@@ -78,6 +81,15 @@ population:
       total_size: 4
     retained: 8
 
+  fitness:
+    # s = -objective; x = (s - min(s)) / (max(s) - min(s)).
+    # f = 0.5 * (1 + tanh(steepness * (x - midpoint))).
+    method: tanh
+    steepness: 2.0
+    midpoint: 0.5
+    similarity_exponent: 0.5
+    participation_exponent: 0.5
+
   builders:
     random:
       method: random_structure_improved
@@ -93,6 +105,26 @@ population:
 ```{raw} html
 </details>
 ```
+
+## objective
+
+`objective.target` defines the quantity to minimise; the default is `energy`.
+For `formation_energy`, set reference energies per tagged species under
+`objective.chemical_potentials`:
+
+```yaml
+population:
+  objective:
+    target: formation_energy
+    chemical_potentials:
+      Cu: -3.5
+      O: -2.0
+```
+
+These reference values are illustrative, in eV per species. Formation energy is
+`E - sum(n_i * mu_i)`, without per-atom normalisation. GA also supports
+`cohesive_energy`, which counts individual elements instead of tagged species.
+Legacy `strategy.objective` remains accepted; do not specify both locations.
 
 ## search_space
 
@@ -196,6 +228,20 @@ not be equal. If omitted, `retained` defaults to `generation.total_size`.
 For the search cycles, see {doc}`genetic algorithm <genetic-algorithm>`,
 {doc}`basin hopping <basin_hopping>`, or
 {doc}`simulated annealing <simulated-annealing>`.
+
+## fitness
+
+`fitness` converts objective scores into selection weights for GA parents and
+BH/SA chain starts. The full example shows the defaults. `steepness` controls
+selection pressure and `midpoint` shifts the tanh transition within the
+normalised score interval `[0, 1]`. Equal scores receive base fitness `f = 1`.
+
+The weight is `f / (1 + n_sim)^similarity_exponent /
+(1 + n_part)^participation_exponent`, where `n_sim` counts similar historical
+candidates and `n_part` counts previous GA pairing participation. An exponent
+of zero disables that penalty; participation applies only to GA. Selectors
+normalise the weights to probabilities. Fitness does not change retained
+population ranking or strategy acceptance rules.
 
 ## builders
 
