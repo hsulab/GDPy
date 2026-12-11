@@ -82,7 +82,8 @@ def test_swap_caps_by_available_partners_and_respects_pairs(kind):
 def test_scopes_constraints_and_serialisation(method):
     atoms = parent()
     atoms.set_constraint(FixAtoms(indices=[0]))
-    policy = SearchSpace({'active': 'index 0 1 4 5', 'buffer': 'index 2 6'})
+    atoms.set_tags([1,2,0,0,3,4,0,0])
+    policy = SearchSpace()
     op = parse_operators([dict(method=method, fraction=1., restraints=[])])[0][0]
     op.search_space = policy
     op.use_fragments = True
@@ -130,7 +131,8 @@ def test_ga_scope_and_atomic_mode(method):
     atoms.set_tags([1]*4 + [2]*4)
     atoms.set_constraint(FixAtoms(indices=[0]))
     before = atoms.positions.copy()
-    policy = SearchSpace({'active':'index 0 1 4 5', 'buffer':'index 2 6'})
+    atoms.set_tags([1,1,1,0,2,2,2,0])
+    policy = SearchSpace()
     op = instantiate_a_genetic_operator('mutation', dict(method=method, fraction=1.,
         restraints=[], scope='active or buffer'), dict(search_space=policy, use_tags=False))
     op.rng = np.random.default_rng(7)

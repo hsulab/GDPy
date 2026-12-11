@@ -35,10 +35,10 @@ def test_substrate_bound_h_can_form_with_fixed_acceptor_and_rollback():
     assert parse_operators([op.as_dict()])[0][0].as_dict() == op.as_dict()
 
 
-@pytest.mark.parametrize('scope,valid', [('active', False), ('active or buffer', True)])
+@pytest.mark.parametrize('scope,valid', [('active', True), ('active or buffer', True)])
 def test_acceptors_intersect_scope(scope, valid):
     atoms, op = fixture(scope)
-    op.search_space = SearchSpace({'active': 'index 1', 'buffer': 'index 2'})
+    op.search_space = SearchSpace()
     proposal = op.propose(atoms, np.random.default_rng(4))
     assert proposal.valid == valid
     if valid:

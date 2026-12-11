@@ -6,7 +6,7 @@ from gdpx.exploration.population.search_units import pop_operator_search_unit
 
 
 def config():
-    return dict(search_space=dict(periodic=False, groups={'active':'tag > 0'}, particles={'kind':'atom'}),
+    return dict(search_space=dict(periodic=False, groups={'active':'not tag 0'}, particles={'kind':'atom'}),
                 search_size=dict(initial=dict(total_size=2,builder_allocations=[dict(builder='random',size=2)]),
                                  generation=dict(total_size=1), retained=2),
                 builders={'random':dict(method='random_structure_improved')})

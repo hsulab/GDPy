@@ -56,6 +56,10 @@ class ConstructionSpace:
             if len(frames) != 1:
                 raise ValueError('search_space.substrate must contain exactly one structure.')
             self.substrate = frames[0].copy()
+            nonzero = np.flatnonzero(self.substrate.get_tags() != 0)
+            if len(nonzero):
+                raise ValueError(f'search_space.substrate contains nonzero tags at atom indices {nonzero.tolist()}. '
+                                 'Remove the tags or set all substrate tags to zero.')
             reconcile_cell(self.substrate, self.cell_spec, periodic)
             self.substrate.set_pbc(periodic)
             if not self.substrate.has('tags'):

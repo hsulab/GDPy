@@ -112,14 +112,14 @@ def test_resumption_rejects_changed_rattle_restraints(tmp_path):
 
 def test_ga_restraints_check_selected_scope_against_environ():
     from gdpx.exploration.population.search_space import SearchSpace
-    parent=Atoms('Cu3',positions=[[1,1,1],[12,1,1],[3.5,1,1]],tags=[1,2,0],cell=[30]*3)
+    parent=Atoms('Cu3',positions=[[1,1,1],[12,1,1],[3.5,1,1]],tags=[1,0,0],cell=[30]*3)
     parent.info['confid']=1
-    policy=SearchSpace({'active':'index 0','buffer':'index 1'})
+    policy=SearchSpace()
     op=instantiate_a_genetic_operator('mutation',dict(method='multi_move',max_disp=.001,fraction=1.,
         restraints=[dict(name='geometric',allow_isolated=False)]),
         dict(blmin={(29,29):100.},search_space=policy))
     child,_=op.get_new_individual([parent])
-    assert child is not None  # Isolated buffer is a reference, not a restrained particle.
+    assert child is not None  # Isolated environ atom is a reference, not a restrained particle.
     np.testing.assert_array_equal(child.positions[1:], parent.positions[1:])
 
 

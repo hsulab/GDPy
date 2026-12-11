@@ -11,7 +11,7 @@ def op(**kwargs):
                     restraints=[])
     settings.update(kwargs)
     result = parse_operators([settings])[0][0]
-    result.search_space = SearchSpace({'buffer': 'index 3'})
+    result.search_space = SearchSpace()
     return result
 
 
@@ -38,7 +38,7 @@ def test_shell_and_fixed_stationary_and_rollback():
 
 
 def test_site_intersects_scope_and_does_not_move_acceptor():
-    for scope,valid in [('active',False),('active or buffer',True)]:
+    for scope,valid in [('active',False),('active or buffer',False)]:
         a=water();before=a.positions.copy()
         operator=op(scope=scope,attach={'method':'sites','group':'index 3'})
         proposal=operator.propose(a,np.random.default_rng(9))
@@ -85,14 +85,10 @@ def test_fixed_moving_fragments_and_environment_acceptors_are_skipped():
     assert not operator.propose(water(),np.random.default_rng(1)).valid
 
 
-def test_buffer_fragments_keep_membership_after_split():
+def test_buffer_scope_is_empty():
     a=water()
     operator=op(scope='buffer')
-    operator.search_space=SearchSpace({'active':'index 3','buffer':'index 0 1 2'})
-    proposal=operator.propose(a,np.random.default_rng(4))
-    assert proposal.valid
-    assert a.arrays['gdpx_active'].tolist()==[False,False,False,True]
-    proposal.rollback()
+    assert not operator.propose(a,np.random.default_rng(4)).valid
 
 
 def test_scope_alias_conflict():
@@ -100,12 +96,12 @@ def test_scope_alias_conflict():
         op(scope='active',group='buffer')
 
 
-@pytest.mark.parametrize('scope,valid',[('active',False),('active or buffer',True)])
+@pytest.mark.parametrize('scope,valid',[('active',False),('active or buffer',False)])
 def test_bond_form_acceptor_respects_scope(scope,valid):
     a=Atoms('HO',positions=[[5,5,5],[7,5,5]],tags=[1,0],cell=[20]*3,pbc=True)
     operator=parse_operators([dict(method='bond_form',particles=['H'],
         scope=scope,attach={'group':'index 1'},restraints=[])])[0][0]
-    operator.search_space=SearchSpace({'buffer':'index 1'})
+    operator.search_space=SearchSpace()
     proposal=operator.propose(a,np.random.default_rng(1))
     assert proposal.valid==valid
     if valid: proposal.rollback()

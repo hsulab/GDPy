@@ -416,7 +416,7 @@ def test_sa_search_space_freezes_both_stages_and_survives_restart(search):
     source = search()
     config = source.as_dict()
     runtime = config.pop('runtime')
-    config['system']['search_space'] = {'active': 'index 1'}
+    config['system']['search_space'] = {'active': 'not tag 0'}
     runtime['executor']['parameters'].setdefault('setup', {})['constraint'] = 'index 0'
     config['strategy']['simulation']['parameters']['setup']['constraint'] = 'index 0'
     original = copy.deepcopy((config, runtime))
@@ -434,7 +434,7 @@ def test_sa_search_space_freezes_both_stages_and_survives_restart(search):
     assert (config, runtime) == original
     policy = obj.population_config.search_space
     for candidate in obj.get_minimised_candidates():
-        assert policy.select(candidate) == [1]
+        assert policy.select(candidate) == [0, 1]
         assert policy.fixed_indices(candidate) == [0]
         assert candidate.positions[0].tolist() == [4., 5., 5.]
     saved = obj.as_dict()
@@ -448,7 +448,7 @@ def test_sa_search_space_rejects_different_stage_constraints(search, monkeypatch
     source = search()
     config = source.as_dict()
     runtime = config.pop('runtime')
-    config['system']['search_space'] = {'active': 'index 1'}
+    config['system']['search_space'] = {'active': 'not tag 0'}
     runtime['executor']['parameters'].setdefault('setup', {})['constraint'] = 'index 0'
     config['strategy']['simulation']['parameters']['setup']['constraint'] = 'index 0'
     config['strategy']['simulation']['parameters']['setup']['constraint'] = 'index 1'

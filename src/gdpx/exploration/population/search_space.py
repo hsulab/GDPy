@@ -1,4 +1,4 @@
-"""Population atom roles, independent of fragment tags and calculation providers."""
+"""Fixed tag-based population roles and runtime mobility checks."""
 import copy
 from collections.abc import Mapping
 
@@ -10,6 +10,7 @@ from gdpx.providers.configuration import resolve_executor_parameters
 SCOPES = ('active', 'buffer')
 ROLES = (*SCOPES, 'environ')
 KEY = 'search_space'
+FIXED_GROUPS = dict(active='not tag 0', buffer=None, environ='tag 0')
 
 
 def membership(atoms):
@@ -60,12 +61,13 @@ class SearchSpace:
             definition = {}
         if isinstance(definition, Mapping) and 'frozen' in definition:
             raise ValueError('system.search_space.frozen was removed; set constraint in the runtime.')
-        if not isinstance(definition, Mapping) or set(definition) - set(SCOPES):
-            raise ValueError('system.search_space accepts active and buffer group expressions.')
-        self.definition = copy.deepcopy(dict(definition))
-        for role, expression in self.definition.items():
-            if expression is not None and (not isinstance(expression, str) or not expression.strip()):
-                raise ValueError(f'system.search_space.{role} must be a group expression or null.')
+        if not isinstance(definition, Mapping) or set(definition) - set(ROLES):
+            raise ValueError('search_space.groups accepts only active, buffer, and environ.')
+        for role, expression in definition.items():
+            if expression != FIXED_GROUPS[role]:
+                raise ValueError(f'search_space.groups.{role} is fixed at {FIXED_GROUPS[role]!r}; '
+                                 'search roles cannot be customised.')
+        self.definition = copy.deepcopy(FIXED_GROUPS)
         self.constraints = []
 
     def prepare_runtime(self, definition):
@@ -81,23 +83,11 @@ class SearchSpace:
                             for e in executors]
 
     def resolve(self, atoms, *, reset=False):
-        groups = None if reset else membership(atoms)
-        if groups is None:
-            groups = {}
-            for role in SCOPES:
-                expr = self.definition.get(role)
-                if role == 'active' and expr is None:
-                    groups[role] = atoms.get_tags() != 0 if atoms.has('tags') else np.ones(len(atoms), bool)
-                elif role == 'buffer' and expr is None:
-                    groups[role] = np.zeros(len(atoms), bool)
-                else:
-                    mask = np.zeros(len(atoms), bool)
-                    if expr is not None:
-                        mask[evaluate_group_expression(atoms, expr)] = True
-                    groups[role] = mask
-        if np.any(groups['active'] & groups['buffer']):
-            raise ValueError('search_space.active and buffer must not overlap.')
-        groups['environ'] = ~(groups['active'] | groups['buffer'])
+        groups = dict(active=atoms.get_tags() != 0, buffer=np.zeros(len(atoms), dtype=bool))
+        previous = None if reset else membership(atoms)
+        if previous is not None and any(not np.array_equal(previous[role], groups[role]) for role in SCOPES):
+            raise ValueError('Restored search-space membership conflicts with fixed tag-based groups.')
+        groups['environ'] = atoms.get_tags() == 0
         set_membership(atoms, groups)
         self.fixed_indices(atoms)
         return groups
