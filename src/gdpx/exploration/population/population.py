@@ -5,7 +5,7 @@ import numpy as np
 
 
 def compute_population_fitness(structures, similarity_counts=None, *, settings=None, participation_counts=None):
-    """Score-based fitness with optional similarity penalties, without RNG or mutation."""
+    """Final selection fitness: a base transform with the configured history penalties."""
     if not structures:
         return np.empty(0)
     scores = np.asarray([a.info["key_value_pairs"]["raw_score"] for a in structures], dtype=float)
@@ -15,18 +15,20 @@ def compute_population_fitness(structures, similarity_counts=None, *, settings=N
     settings = normalise_fitness(settings)
     span = scores.max() - scores.min()
     if span == 0:
-        fitness = np.ones(len(scores))
+        base_fitness = np.ones(len(scores))
     else:
         x = (scores - scores.min()) / span
-        fitness = 0.5 * (1 + np.tanh(settings['steepness'] * (x - settings['midpoint'])))
+        base_fitness = 0.5 * (1 + np.tanh(settings['steepness'] * (x - settings['midpoint'])))
     tiny = np.finfo(float).tiny
-    log_weights = np.log(np.maximum(fitness, tiny))
-    for counts, exponent in ((similarity_counts, settings['similarity_exponent']),
-                             (participation_counts, settings['participation_exponent'])):
-        if counts is not None and exponent:
+    log_fitness = np.log(np.maximum(base_fitness, tiny))
+    terms = settings['method'].split('+')[1:]
+    for term, counts, exponent in (('s', similarity_counts, settings['similarity_exponent']),
+                                   ('p', participation_counts, settings['participation_exponent'])):
+        if term in terms and counts is not None and exponent:
             with np.errstate(over='ignore'):
-                log_weights -= exponent * np.log1p([counts.get(a.info['confid'], 0) for a in structures])
-    return np.exp(np.maximum(log_weights, np.log(tiny)))
+                log_fitness -= exponent * np.log1p([counts.get(a.info['confid'], 0) for a in structures])
+    fitness = np.exp(np.maximum(log_fitness, np.log(tiny)))
+    return fitness
 
 
 def looks_like(first, second, comparator):

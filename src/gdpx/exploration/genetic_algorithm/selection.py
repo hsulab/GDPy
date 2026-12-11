@@ -1,4 +1,4 @@
-"""Fitness-weighted GA selection with operator-defined parent compatibility."""
+"""Fitness-based GA selection with operator-defined parent compatibility."""
 import numpy as np
 
 from ..population.population import compute_population_fitness
@@ -13,22 +13,22 @@ class GeneticParentSelector:
         participation, _ = database.get_participation_in_pairing()
         self.participation = dict(participation)
 
-    def _weights(self, population, with_history):
+    def _fitness(self, population, with_history):
         candidates = population.candidates
         return compute_population_fitness(
             candidates, population.similarity_counts if with_history else None,
             participation_counts=self.participation if with_history else None,
             settings=getattr(population, 'fitness', None))
 
-    def _choose(self, indices, weights):
-        probabilities = weights[indices]
+    def _choose(self, indices, fitness):
+        probabilities = fitness[indices]
         return int(self.rng.choice(indices, p=probabilities / probabilities.sum()))
 
     def select_one(self, population, with_history=True):
         candidates = population.candidates
         if not candidates:
             return None
-        index = self._choose(list(range(len(candidates))), self._weights(population, with_history))
+        index = self._choose(list(range(len(candidates))), self._fitness(population, with_history))
         return candidates[index]
 
     def select_pair(self, population, with_history=True, *, compatible=None):
@@ -44,7 +44,7 @@ class GeneticParentSelector:
         eligible = [i for i, matches in partners.items() if matches]
         if not eligible:
             return None
-        weights = self._weights(population, with_history)
-        first = self._choose(eligible, weights)
-        second = self._choose(partners[first], weights)
+        fitness = self._fitness(population, with_history)
+        first = self._choose(eligible, fitness)
+        second = self._choose(partners[first], fitness)
         return candidates[first], candidates[second]

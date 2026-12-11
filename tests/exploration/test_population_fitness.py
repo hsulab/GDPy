@@ -116,6 +116,66 @@ def test_selectors_use_population_fitness():
     ga = GeneticParentSelector(rng)
     ga.participation = {2: 100}
     expected = compute_population_fitness(population.candidates, settings=population.fitness)
-    np.testing.assert_allclose(ga._weights(population, True), expected)
+    np.testing.assert_allclose(ga._fitness(population, True), expected)
     HoppingStartSelector(rng).select(population, 1)
     np.testing.assert_allclose(rng.probabilities, expected / expected.sum())
+
+
+@pytest.mark.parametrize('method,use_s,use_p', [
+    ('tanh', False, False), ('tanh+s', True, False),
+    ('tanh+p', False, True), ('tanh+s+p', True, True),
+])
+def test_fitness_variants(method, use_s, use_p):
+    frames = candidates([-2., 0., 2.])
+    base_fitness = .5 * (1 + np.tanh(3 * (np.array([0., .5, 1.]) - .4)))
+    expected = base_fitness.copy()
+    if use_s:
+        expected /= np.array([1, 4, 9]) ** .75
+    if use_p:
+        expected /= np.array([4, 1, 16]) ** .25
+    settings = dict(method=method, steepness=3, midpoint=.4,
+                    similarity_exponent=.75, participation_exponent=.25)
+    actual = compute_population_fitness(frames, {1: 3, 2: 8}, settings=settings,
+                                       participation_counts={0: 3, 2: 15})
+    np.testing.assert_allclose(actual, expected)
+    # BH/SA do not have GA participation counts.
+    actual = compute_population_fitness(frames, {1: 3, 2: 8}, settings=settings)
+    expected = base_fitness / np.array([1, 4, 9]) ** .75 if use_s else base_fitness
+    np.testing.assert_allclose(actual, expected)
+
+
+def test_default_method_enables_both_penalties():
+    assert normalise_fitness()['method'] == 'tanh+s+p'
+    frames = candidates([0., 1.])
+    np.testing.assert_allclose(
+        compute_population_fitness(frames, {0: 2}, participation_counts={1: 3}),
+        compute_population_fitness(frames, {0: 2}, participation_counts={1: 3},
+                                   settings={'method': 'tanh+s+p'}))
+
+
+def test_history_can_be_bypassed_for_selection():
+    from gdpx.exploration.genetic_algorithm.selection import GeneticParentSelector
+    population = SimpleNamespace(candidates=candidates([0., 1.]), similarity_counts={0: 10},
+                                 fitness=normalise_fitness())
+    selector = GeneticParentSelector(np.random.default_rng(1))
+    selector.participation = {1: 10}
+    np.testing.assert_allclose(selector._fitness(population, False),
+        compute_population_fitness(population.candidates, settings={'method': 'tanh'}))
+
+
+def test_extreme_penalties_leave_finite_positive_fitness():
+    result = compute_population_fitness(candidates([0., 1.]), {0: 100, 1: 200},
+        settings={'steepness': 1000, 'similarity_exponent': 1e308})
+    assert np.isfinite(result).all() and (result > 0).all()
+
+
+@pytest.mark.parametrize('method', ['tanh', 'tanh+s', 'tanh+p', 'tanh+s+p'])
+def test_variant_configuration_roundtrip(method):
+    config = recipe('genetic_algorithm')
+    config['population']['fitness']['method'] = method
+    engine = engine_for(config)
+    engine.runtime_as_dict = lambda: {}
+    saved = engine.as_dict()
+    assert saved['population']['fitness']['method'] == method
+    saved.pop('runtime')
+    assert engine_for(saved).population.fitness['method'] == method
