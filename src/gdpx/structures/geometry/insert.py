@@ -15,6 +15,18 @@ from .restraints import ParsedRestraint, evaluate_restraints
 from .spatial import check_atomic_distances, check_pair_distances
 
 
+def prepare_fragments(substrate: Atoms, fragments: List[Atoms]) -> List[Atoms]:
+    """Copy fragments into insertion order and assign their output tags."""
+    tag = int(max(substrate.get_tags(), default=1))
+    prepared = []
+    for fragment in sorted(fragments, key=lambda atoms: atoms.get_chemical_formula()):
+        fragment = fragment.copy()
+        tag += 1
+        fragment.set_tags(tag)
+        prepared.append(fragment)
+    return prepared
+
+
 def insert_fragments_by_step(
     substrate: Atoms,
     fragments: List[Atoms],
@@ -38,15 +50,7 @@ def insert_fragments_by_step(
 
     # Assign tags for atoms in the substrate
     atoms = substrate
-    tags = atoms.get_tags()
-    if tags.shape[0] == 0:
-        # Start from 1 as 0 is reserved for the substrate
-        start_tag = 1
-    else:
-        start_tag = int(tags.max())
-
-    # Sort fragments by chemical formulae alphabetically
-    fragments = sorted(fragments, key=lambda a: a.get_chemical_formula())
+    fragments = prepare_fragments(atoms, fragments)
 
     chemical_numbers = list(
         itertools.chain(*[a.get_atomic_numbers() for a in fragments])
@@ -56,7 +60,6 @@ def insert_fragments_by_step(
     min_molecular_distance, max_molecular_distance = molecular_distances
     excluded_pairs = []
 
-    tag = start_tag
     if test_dist_to_substrate:
         candidate = atoms
         chemical_numbers = candidate.get_atomic_numbers().tolist() + chemical_numbers
@@ -68,9 +71,6 @@ def insert_fragments_by_step(
         beg = len(candidate)
         end = beg + len(frag)
         excluded_pairs.extend(itertools.permutations(range(beg, end), 2))
-        # assign tag
-        tag += 1
-        frag.set_tags(tag)
         for _ in range(max_attempts):
             pos = region.get_random_positions(size=1, rng=rng)[0]
             frag = copy.deepcopy(frag)

@@ -178,6 +178,11 @@ class CompositionSpace:
 
         return fragments
 
+    def iter_fragments(self):
+        """Yield fresh fragments for every allowed composition without drawing randomness."""
+        for composition in self._compositions:
+            yield [convert_string_to_atoms(name) for name, count in composition for _ in range(count)]
+
 
 if __name__ == "__main__":
     ...

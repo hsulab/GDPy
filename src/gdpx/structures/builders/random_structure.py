@@ -8,7 +8,7 @@ from ase import Atoms
 from ase.data import atomic_numbers
 
 from gdpx.structures.geometry.composition import CompositionSpace
-from gdpx.structures.geometry.insert import insert_fragments_by_step
+from gdpx.structures.geometry.insert import insert_fragments_by_step, prepare_fragments
 from gdpx.structures.geometry.restraints import ParsedRestraint, parse_restraints
 from gdpx.structures.geometry.spatial import get_bond_distance_dict
 from gdpx.structures.regions.factory import create_region
@@ -263,9 +263,36 @@ class RandomStructureImprovedModifier(StructureModifier):
                 raise RuntimeError(f"Need {size} but only {num_curr_frames} are generated.")
             frames.extend(curr_frames)
 
-        # Sort atoms in each structure by tags
+        return self._sort_frames(frames)
+
+    def build_templates(self, substrates=None) -> list[Atoms]:
+        """Return output layouts for every substrate/composition, without random placement.
+
+        Atomic numbers, tags, cell, PBC, and sorting match ``run()``. Positions
+        are placeholders: these structures must not be evaluated or relaxed.
+        This method does not modify inputs, builder state, or the RNG.
+        """
+        sources = self._canonicalise_substrates(substrates) if substrates is not None else self.substrates
+        if sources is None:
+            if self.box is None:
+                raise RuntimeError("box must be set when substrates are not given.")
+            sources = [Atoms(cell=self.box, pbc=self.pbc)]
+        frames = []
+        for substrate in sources:
+            for fragments in self._compspec.iter_fragments():
+                atoms = substrate.copy()
+                for fragment in prepare_fragments(substrate, fragments):
+                    atoms += fragment
+                atoms.positions[:] = 0.0
+                frames.append(atoms)
+        return self._sort_frames(frames)
+
+    def _sort_frames(self, frames):
+        """Apply the same output ordering to real structures and templates."""
         if self.sort_by_natoms_per_type:
             chemical_types = self._infer_chemical_types_in_composition_space()
+            chemical_types = sorted(set(chemical_types).union(
+                symbol for atoms in frames for symbol in atoms.get_chemical_symbols()))
             frames = sort_structures_by_natoms_per_type(frames, chemical_types)
 
         if self.sort_by_tags:
