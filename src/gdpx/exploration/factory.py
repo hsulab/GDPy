@@ -106,8 +106,8 @@ def create_exploration(config):
         from .population.exploration import reject_legacy_settings, split_global_strategy
         reject_legacy_settings(parameters)
         split_global_strategy(parameters.get("strategy"))
-        if "system" not in parameters:
-            raise ValueError("global_optimisation requires system settings.")
+        if "system" not in parameters and "population" not in parameters:
+            raise ValueError("global_optimisation requires population settings (legacy system is supported).")
     if method in {"monte_carlo", "biased_monte_carlo", "hybrid_monte_carlo", "hybrid_biased_monte_carlo"}:
         raise ValueError(
             f"{method} moved to gdp compute INPUT --runtime RUNTIME.yaml; "

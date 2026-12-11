@@ -41,6 +41,10 @@ def normalise_search_units(settings):
 
 def pop_operator_search_unit(params, default):
     """Resolve and remove public grouping keys before constructing an operator."""
+    if 'particle_kind' in params:
+        if 'search_unit_kind' in params:
+            raise ValueError('Use particle_kind or legacy search_unit_kind, not both.')
+        params['search_unit_kind'] = params.pop('particle_kind')
     has_legacy = "use_fragments" in params
     legacy = params.pop("use_fragments", default)
     if not isinstance(legacy, bool):

@@ -32,6 +32,10 @@ class PopulationConfig:
     def __init__(self, params, rng=None):
         if not isinstance(params, Mapping):
             raise ValueError("system must be a mapping.")
+        from .schema import normalise_population
+        self.public_space = copy.deepcopy(params.get('search_space', {}))
+        params, self.modern_layout = normalise_population(params)
+        self.resolved_params = params
         for key in ("name", "substrate"):
             if key in params:
                 replacement = ("remove it; crossover parent compatibility is automatic" if key == "name"
@@ -154,12 +158,13 @@ class PopulationConfig:
         self.require_tags = self.fragments["rebuild"]
 
     def initialise_builders(self, params, streams):
+        params = self.resolved_params
         configs = params.get("builders")
         if not isinstance(configs, Mapping) or not configs:
             raise ValueError("Global-optimisation system requires a non-empty 'builders' mapping.")
         if not all(isinstance(name, str) and name for name in configs):
             raise ValueError("Population builder names must be non-empty strings.")
-        reference = params.get("reference_builder", "init")
+        reference = params.get("reference_builder", "init" if "init" in configs else next(iter(configs)))
         if not isinstance(reference, str) or reference not in configs:
             raise ValueError(
             "system.reference_builder must name one of system.builders; "
@@ -197,6 +202,7 @@ class PopulationConfig:
         return self.builders
 
     def serialise(self, params):
+        params = self.resolved_params if self.modern_layout else params
         result = {key: copy.deepcopy(value) for key, value in params.items() if key != "builders"}
         for key in ("fragments", "use_fragments", "preserve_fragments", "fragment_detection"):
             result.pop(key, None)
@@ -209,6 +215,9 @@ class PopulationConfig:
             config.pop("pbc", None)
             config.pop("use_tags", None)
             result["builders"][name] = config
+        if self.modern_layout:
+            from .schema import serialise_population
+            result = serialise_population(result, self.public_space)
         return result
 
     @staticmethod

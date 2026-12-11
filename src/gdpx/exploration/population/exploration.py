@@ -54,7 +54,6 @@ def split_global_strategy(strategy):
 
 def reject_legacy_settings(parameters):
     moved_sections = {
-        "population": "system",
         "objective": "strategy.objective",
         "convergence": "strategy.convergence",
         "use_archive": "strategy.use_archive",
@@ -88,9 +87,12 @@ def reject_legacy_settings(parameters):
 
 
 def create_global_optimisation(
-    system, strategy, random_seed=None,
+    system=None, strategy=None, random_seed=None, population=None,
 ):
     """Dispatch a three-section global-optimisation configuration."""
+    if system is not None and population is not None:
+        raise ValueError("Use population or legacy system, not both.")
+    system = population if population is not None else system
     strategy, shared = split_global_strategy(strategy)
     convergence = shared.get("convergence")
     common = dict(
@@ -225,10 +227,10 @@ class PopulationBasedExploration(BaseExploration):
             strategy["operators"] = serialise_operator_search_units(strategy["operators"])
         system = self.population_config.serialise(population)
         reference = getattr(self, "reference_builder_name", "init")
-        if reference != "init":
+        if reference != "init" and not self.population_config.modern_layout:
             system["reference_builder"] = reference
         return dict(
             method="global_optimisation", random_seed=self.random_seed,
-            system=system, strategy=strategy, **result,
+            **({"population": system} if self.population_config.modern_layout else {"system": system}), strategy=strategy, **result,
             runtime=copy.deepcopy(self.runtime_as_dict()),
         )
