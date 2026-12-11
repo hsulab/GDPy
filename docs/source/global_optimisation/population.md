@@ -2,36 +2,51 @@
 
 # population
 
-All global optimisation methods share a population definition. `search_space`
-defines the structures and proposal rules; `search_size` controls candidate
-counts. Named builders are reusable recipes: initialization and GA completion
-can request candidates from the same builder.
+The population retains the best distinct, eligible structures from the search
+history. All global optimisation methods share the following `population`
+configuration:
 
-```yaml
+```{code-block} yaml
+:caption: YAML
+
 population:
   search_space:
-    periodic: true
-    composition: {Cu: 7, Ni: 6}
+    periodic: false
+    composition: {Cu: 8}
     cell: [20.0, 20.0, 20.0]
+    # substrate: substrate.xyz
     groups:
       active: "not tag 0"
-      buffer: "tag 0"
+      buffer: null
     particles:
-      kind: molecule
+      kind: atom
       connectivity:
         rebuild: false
         bond_scale: 1.2
         bond_overrides: {}
+    restraints:
+      - name: geometric
+        covalent_ratio: [0.8, 2.0]
+        allow_isolated: false
+    # Exclude evaluated structures with Cu–Cu contacts below 1.5 Å.
+    # thanos:
+    #   - name: restraints
+    #     restraints:
+    #       - type: contact_count
+    #         pair: [Cu, Cu]
+    #         max: 0
+    #         distance: {min: 0.0, max: 1.5}
+    #         scope: all_atoms
 
   search_size:
     initial:
-      total_size: 4
+      total_size: 20
       builder_allocations:
         - builder: random
-          size: 4
+          size: 20
     generation:
-      total_size: 2
-    retained: 4
+      total_size: 4
+    retained: 8
 
   builders:
     random:
@@ -45,155 +60,171 @@ population:
     method: interatomic_distance
 ```
 
-The complete runnable input is
-`examples/global_optimisation/genetic_algorithm/population.yaml`; pair it with
-`examples/global_optimisation/runtimes/emt.yaml`.
+This example starts from 20 Cu₈ clusters, retains up to 8 distinct candidates,
+and sets the generation size to 4. Combine this section with
+`method: global_optimisation`, a `strategy`, and a calculation `runtime`;
+see the {doc}`global optimisation guide <index>` for a complete input.
 
-## construction settings
+## search_space
 
-Builders inherit applicable settings from `search_space`:
+### periodic
 
-- `periodic` defaults to `true` and controls population periodicity.
-- `composition` describes the generated particles. With `substrate`, it describes
-  particles added to the support. It does not prevent subsequent exchange moves.
-- `substrate` is an optional file containing one support structure.
-- `cell` accepts three lengths, a 3×3 matrix, or `vectors` containing a fixed
-  matrix. Without an explicit cell, a substrate supplies its own cell.
+`periodic` controls whether builders and population comparisons use periodic
+boundary conditions. It defaults to `true`. Set it to `false` for isolated
+clusters, as in this example.
 
-If both substrate and cell are provided, an all-zero substrate cell is filled
-without scaling Cartesian positions. An existing cell must match within numerical
-tolerance. Periodic structures require a full-rank cell. Direct builders load
-complete candidates; the support is never appended again. Their cells receive
-the same fallback and consistency checks.
+### composition, substrate, and cell
 
-`random_bulk` also accepts variable-cell generation settings:
+`composition` defines particles to generate. With a `substrate`, these particles
+are added to the support; without one, they form the complete structure.
+Builders inherit these settings unless overridden locally.
 
-```yaml
-population:
-  search_space:
-    periodic: true
-    composition: {Cu: 4}
-    cell:
-      volume: 48.0
-      bounds:
-        a: [3.0, 6.0]
-        b: [3.0, 6.0]
-        c: [3.0, 6.0]
-        phi: [60.0, 120.0]
-        chi: [60.0, 120.0]
-        psi: [60.0, 120.0]
-```
+`cell` defines the simulation cell. A substrate supplies its cell when this is
+omitted. If both are supplied, a missing substrate cell is filled without scaling
+positions; an existing cell must match. Direct builders load complete candidates
+and use the same cell checks, without adding the substrate again.
 
-Variable-cell candidates are checked against the bounds, not one exact matrix.
-Bulk generation cannot use a substrate. Runtime settings control cell relaxation.
+For bulk generation, `cell` can instead specify `volume` and `bounds` for
+`random_bulk`. Runtime settings control cell relaxation.
 
-`random_structure_improved`, `random_bulk`, and `adsorbate_insertion` inherit
-composition where applicable. Other builders keep their own construction
-interfaces; all population builders receive output cell and restraint checks.
-Explicit builder construction settings override inherited defaults. Shared cell
-consistency requirements still apply. A modern population supplies GA geometry
-from the search definition instead of requiring a named reference builder.
+### particles
 
-## groups and particles
+`particles.kind` selects `atom` for individual atoms or `molecule` (default)
+for tagged groups. Connectivity controls bond detection and optional tag
+rebuilding independently of geometric restraints.
 
-`search_space.groups` contains `active` and `buffer` group expressions. Active
-defaults to nonzero-tag atoms (all atoms for untagged input); buffer defaults to
-empty. `environ` is their derived complement.
+See the {doc}`BH <bh/operators/index>` and {doc}`GA <operators>` operator guides
+for operator overrides, supported particle kinds, and connectivity rebuilding.
+
+### groups
+
+`groups` defines atom roles independently of fragment identity. Its values
+are {doc}`group expressions <../groups-and-constraints>`.
+
+
+- `active`: atoms selected by default by search operators and structural
+  comparators. If omitted or null, it selects nonzero-tag atoms; legacy untagged
+  GA/BH structures fall back to all atoms. Population SA requires explicit tags.
+- `buffer`: atoms available to operators that explicitly include them. Omitted
+  or null means an empty group.
+- `environ`: the derived complement of active and buffer. It is not configurable.
+  Operators retain these atoms without directly modifying them, but they may move
+  during relaxation unless constrained by the runtime.
 
 :::{note}
-Active and buffer must not overlap. Operators default to active; explicit scopes
-can include buffer. Runtime constraints control freezing independently.
+Active and buffer must not overlap. Operators default to active; supported operators
+can select active, buffer, or both. Runtime constraints control which atoms can move.
 :::
 
-Membership persists through search and restart. New inserted atoms join active.
-Structural comparators also default to active; their `group_expression` can
-include buffer or environ. Energy comparisons use the complete candidate energy.
+Group membership stays fixed during search and restart, independently of fragment
+tags. Newly inserted atoms join active.
 
-`search_space.particles.kind` defaults to `molecule`: tagged fragments act as
-particles. Use `atom` for individual atoms, or `particle_kind` on an operator.
-Connectivity defines bonds independently of restraints. `rebuild: false` retains
-existing tags; rebuilding currently supports BH only. See the
-{doc}`BH operator guide <bh/operators/index>` for details.
+Use runtime `constraint` to freeze atoms. SA simulation and minimisation must
+constrain the same atoms.
 
-## shared restraints and extinction
+### restraints
 
-Builders and operators inherit these defaults:
+Builders and operators inherit `restraints` from the search space. The geometric
+entry shown above is the default. A local list replaces the inherited list;
+`restraints: []` disables it. These checks apply before evaluation.
 
-```yaml
-restraints:
-  - name: geometric
-    covalent_ratio: [0.8, 2.0]
-    allow_isolated: false
-```
+### thanos
 
-Place a list under `population.search_space.restraints` to change it globally.
-A local builder/operator list replaces the inherited list; `[]` disables it.
-Geometric checks examine selected particles against their surroundings. Named
-`contact_count` and `coordination` entries use the fields described in the
-{doc}`builder restraint guide <../builders/random>` and their declared scope.
-Legacy `type` entries remain accepted for those two checks.
+`thanos` excludes evaluated candidates from the retained population. It does not
+constrain relaxation. See {doc}`population/thanos` for extinction rules.
 
-Builders may avoid collisions while placing particles, then check the complete
-candidate. Operators check the completed proposal without retrying until it
-passes. Standard MC remains unrestrained; this inheritance applies to population
-searches.
+## search_size
 
-`search_space.thanos` excludes evaluated candidates from the retained population.
-It does not constrain relaxation:
+### retained
 
-```yaml
-thanos:
-  - name: restraints
-    restraints:
-      - type: contact_count
-        pair: [Cu, Cu]
-        max: 0
-        distance: {min: 0.0, max: 1.5}
-        scope: all_atoms
-```
+`retained` is the maximum number of distinct, eligible candidates kept
+for selection. Here, the population retains up to 8 candidates, ranked by
+`strategy.objective`, for example by energy or formation energy.
 
-See {doc}`population/thanos` for extinction rules.
+The population draws from the search history, so good structures can survive
+across generations. It can be smaller than its capacity when too few distinct,
+eligible candidates are available. Evaluated candidates remain in the database
+even when they are not retained.
 
-## sizes and reusable builders
+### initial
 
-`search_size.initial.total_size` is filled by explicit `builder_allocations`;
-their `size` values must sum to the total. `generation.total_size` controls new
-work per generation. `retained` is the maximum number of distinct eligible
-candidates kept for selection and defaults to the generation size.
+`initial.total_size` is the number of starting structures. Each entry in
+`initial.builder_allocations` names a `builder` and the number of structures
+(`size`) it supplies. Allocation sizes must sum to `total_size`; here, all 20
+structures come from `random`. These structures are evaluated before filling the
+first retained population.
 
-All three sizes must be positive. Retention can contain fewer candidates when
-there are insufficient distinct eligible results. Evaluated structures remain
-in the database even when excluded from retention.
+### generation
 
-GA completion references the same named recipes:
+`generation.total_size` controls the amount of new search work launched per
+generation. The strategy determines how this size is used and how candidates
+are selected from the retained population. New results are considered alongside
+earlier candidates when the population is refreshed.
 
-```yaml
-strategy:
-  completion:
-    builders:
-      - name: random
-        proportion: 1.0
-```
+The initial, retained, and generation sizes must be positive integers but need
+not be equal. If omitted, `retained` defaults to `generation.total_size`.
+For the search cycles, see {doc}`genetic algorithm <genetic-algorithm>`,
+{doc}`basin hopping <basin_hopping>`, or
+{doc}`simulated annealing <simulated-annealing>`.
 
-Every entry is a dictionary. `proportion` defaults to `1.0`; positive finite
-values are normalized. Allocation uses largest remainders with declaration-order
-ties. This list cannot be combined with mutation completion.
+## builders
+
+`builders` defines reusable construction recipes. Initial allocations and strategy
+settings, such as GA completion, refer to these builders by name.
+
+Here, `random` inherits the Cu₈ composition and 20 Å cell from `search_space`.
+Its `region` places particles in a sphere of radius 3 Å centred at
+`[10, 10, 10]` Å. See the {doc}`builder guide <../builders/index>` for other
+generators and {doc}`genetic-algorithm` for completion settings.
 
 ## comparator
 
-`comparator` determines similarity within each composition. Candidates are ranked
-by the strategy objective, then distinct eligible candidates fill the retained
-population. See {doc}`operators/comparators/index` for available methods.
+`comparator` determines whether structures are similar, preventing duplicates
+from filling the population. This example selects `interatomic_distance`.
+A larger retained pool leaves room for more distinct structures, but cannot
+create diversity if the search has found only similar candidates.
+See the {doc}`comparator guide <operators/comparators/index>` for available
+methods and their settings.
 
-## compatibility
+Structural comparators default to `active`. Use `group_expression` to select
+a different group:
 
-Existing `system` inputs retain their previous behavior. The new hierarchy uses
-`population.search_space` and `population.search_size`; do not mix the nested
-layout with legacy top-level physical settings. `particle_kind` replaces the
-operator spelling `search_unit_kind`, which remains accepted. Legacy
-`completion.builder_proportions` remains supported but cannot be mixed with
-`completion.builders`. Start a new search directory when changing a running
-search's definition.
+```yaml
+population:
+  comparator:
+    method: interatomic_distance
+    group_expression: "active or buffer"
+```
+
+An explicit comparator selection replaces the default active selection, so it
+can include buffer, environ, or frozen reference atoms. Energy comparisons
+continue to use the complete candidate energy.
+
+Population membership is rebuilt using this simplified Python logic:
+
+```{code-block} python
+:caption: Python
+
+retained = []
+# Higher objective scores are better; history contains eligible candidates.
+ranked = sorted(history, key=objective_score, reverse=True)
+for candidate in ranked:
+    duplicate = any(
+        same_composition(candidate, other)
+        and comparator.looks_like(candidate, other)
+        for other in retained
+    )
+    if not duplicate:
+        retained.append(candidate)
+    if len(retained) == retained_size:
+        break
+```
+
+The objective determines the order; the comparator decides similarity. Because
+better candidates are visited first, a later similar candidate is skipped.
+Different compositions are treated as distinct. Skipped candidates remain in
+the database, and the retained pool can be smaller than `retained` if there
+are not enough distinct candidates.
 
 ```{toctree}
 :maxdepth: 1
