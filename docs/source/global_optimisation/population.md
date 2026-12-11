@@ -82,9 +82,11 @@ population:
     retained: 8
 
   fitness:
-    # s = -objective; x = (s - min(s)) / (max(s) - min(s)).
-    # f = 0.5 * (1 + tanh(steepness * (x - midpoint))).
-    method: tanh
+    # q = -objective; x = (q - min(q)) / (max(q) - min(q)).
+    # base_fitness = 0.5 * (1 + tanh(steepness * (x - midpoint))).
+    # fitness = base_fitness / (1 + n_sim)^similarity_exponent
+    #                        / (1 + n_part)^participation_exponent.
+    method: tanh+s+p
     steepness: 2.0
     midpoint: 0.5
     similarity_exponent: 0.5
@@ -231,17 +233,11 @@ For the search cycles, see {doc}`genetic algorithm <genetic-algorithm>`,
 
 ## fitness
 
-`fitness` converts objective scores into selection weights for GA parents and
-BH/SA chain starts. The full example shows the defaults. `steepness` controls
-selection pressure and `midpoint` shifts the tanh transition within the
-normalised score interval `[0, 1]`. Equal scores receive base fitness `f = 1`.
-
-The weight is `f / (1 + n_sim)^similarity_exponent /
-(1 + n_part)^participation_exponent`, where `n_sim` counts similar historical
-candidates and `n_part` counts previous GA pairing participation. An exponent
-of zero disables that penalty; participation applies only to GA. Selectors
-normalise the weights to probabilities. Fitness does not change retained
-population ranking or strategy acceptance rules.
+`fitness` controls selection probabilities for GA parents and BH/SA chain starts.
+Choose `tanh`, `tanh+s`, `tanh+p`, or `tanh+s+p` (default), where `s` penalises
+similarity and `p` penalises GA pairing participation. See {doc}`population/fitness`
+for the equations and parameters. Retained-population ranking and strategy
+acceptance remain based on the objective.
 
 ## builders
 
@@ -317,5 +313,6 @@ are not enough distinct candidates.
 :maxdepth: 1
 :hidden:
 
+population/fitness
 population/thanos
 ```
