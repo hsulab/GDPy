@@ -211,6 +211,7 @@ class BasinHopping(PopulationBasedExploration):
         return
 
     def run(self):
+        self._prepare_population_constraints()
         with bh_logging():
             return self._run()
 
@@ -370,6 +371,7 @@ class BasinHopping(PopulationBasedExploration):
                 start.info["confid"] = confid
 
             def record_trial(step, chain, trial, accepted, parent, segment, start_parent):
+                self.population_config.validate_candidate(trial, 'BH relaxed trial', calculation_result=True)
                 canonical_candidates_from_worker_results(
                     [trial], gen_num=gen_num, use_tags=True, objective=self.objective,
                     extinct_callbacks=self.population_config.extinct_callbacks)
@@ -403,6 +405,7 @@ class BasinHopping(PopulationBasedExploration):
                     restart_chains=restart_chains, random_streams=self.random_streams,
                     store_history=False, move_logger=move_logger,
                     fragment_detection=self.population_config.fragment_detection,
+                    validate_candidate=self.population_config.validate_candidate,
                     on_progress=(getattr(self, "_generation_reporter", None).progress
                                  if getattr(self, "_generation_reporter", None) is not None else None))
             if outcome.status is EvaluationStatus.PENDING:
@@ -431,6 +434,8 @@ class BasinHopping(PopulationBasedExploration):
         expected = {a.info["confid"]: copy.deepcopy(a.info.get("data", {})) for a in candidates}
         inputs = {a.info["confid"]: a for a in candidates}
         # Every hopping evaluation was already persisted by the round coordinator.
+        for candidate in candidates:
+            self.population_config.validate_candidate(candidate, 'BH submission')
         results = evaluate_batch(candidates, self.worker, gen_wdir, self.use_archive) if gen_num == 0 else []
         if results is None:
             return EvaluationStatus.PENDING
@@ -454,6 +459,7 @@ class BasinHopping(PopulationBasedExploration):
                 candidate.set_tags(source.get_tags())
                 candidate.set_constraint(source.constraints)
                 self.fragment_policy.reconcile(candidate)
+            self.population_config.validate_candidate(candidate, 'BH relaxed candidate', calculation_result=True)
             canonical_candidates_from_worker_results(
                 [candidate], gen_num=gen_num, use_tags=True, objective=self.objective,
                 extinct_callbacks=self.population_config.extinct_callbacks)

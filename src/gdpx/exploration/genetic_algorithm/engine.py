@@ -353,6 +353,7 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
         return ExplorationContinuation("genetic_algorithm", {}, (str(candidates),))
 
     def run(self) -> None:
+        self._prepare_population_constraints()
         with quiet_logging():
             try:
                 self._run()
@@ -494,6 +495,7 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
         # batch. A directory by itself is not evidence that submission finished.
         if current_candidates:
             for atoms in current_candidates:
+                self.population_config.validate_candidate(atoms, 'GA submission')
                 self.da.mark_as_queued(atoms)
             self.worker.run(current_candidates)
 
@@ -548,7 +550,7 @@ class GeneticAlgorithmEngine(PopulationBasedExploration):
                         from ..population.search_space import transfer_membership
                         previous = max(rows, key=lambda row: row.mtime).toatoms(add_additional_information=True)
                         transfer_membership(previous, cand)
-                self.population_config.validate_candidate(cand, "relaxed", ia)
+                self.population_config.validate_candidate(cand, "relaxed", ia, calculation_result=True)
                 # evaluate raw score
                 evaluate_candidate(cand, self.target, self.objective.get("chemical_potentials"))
                 self.generation_manager._extinct_candidate(cand)

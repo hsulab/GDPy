@@ -69,6 +69,7 @@ class SearchSpace:
                                  'search roles cannot be customised.')
         self.definition = copy.deepcopy(FIXED_GROUPS)
         self.constraints = []
+        self.population_constraints = None
 
     def prepare_runtime(self, definition):
         """Keep calculation constraints owned by the runtime."""
@@ -82,14 +83,15 @@ class SearchSpace:
         self.constraints = [resolve_executor_parameters(e.get('parameters', {}), e['method']).get('constraint')
                             for e in executors]
 
-    def resolve(self, atoms, *, reset=False):
+    def resolve(self, atoms, *, reset=False, check_runtime=True):
         groups = dict(active=atoms.get_tags() != 0, buffer=np.zeros(len(atoms), dtype=bool))
         previous = None if reset else membership(atoms)
         if previous is not None and any(not np.array_equal(previous[role], groups[role]) for role in SCOPES):
             raise ValueError('Restored search-space membership conflicts with fixed tag-based groups.')
         groups['environ'] = atoms.get_tags() == 0
         set_membership(atoms, groups)
-        self.fixed_indices(atoms)
+        if check_runtime:
+            self.fixed_indices(atoms)
         return groups
 
     def fixed_indices(self, atoms):
@@ -97,6 +99,14 @@ class SearchSpace:
         from ase.constraints import FixAtoms
         selections = [set(evaluate_constraint_expression(atoms, expr)[1])
                       for expr in self.constraints]
+        required = set(self.population_constraints.indices) if self.population_constraints is not None else set()
+        for selected in selections:
+            if any(index < 0 or index >= len(atoms) for index in selected):
+                raise ValueError('Runtime constraint selects an atom index outside the candidate.')
+            missing = sorted(required - selected)
+            if missing:
+                raise ValueError(f'Runtime constraint must be a superset of population.constraints; '
+                                 f'missing atom indices {missing}.')
         if selections and any(value != selections[0] for value in selections[1:]):
             raise ValueError('Inconsistent runtime constraints: SA simulation and minimisation '
                              'must freeze the same atoms.')

@@ -684,7 +684,9 @@ def test_basin_hopping_accepts_a_constructed_cli_worker():
     engine = object.__new__(BasinHopping)
     from gdpx.execution.factory import create_worker
     from gdpx.exploration.population.search_space import SearchSpace
-    engine.population_config = SimpleNamespace(search_space=SearchSpace())
+    from gdpx.exploration.population.constraints import PopulationConstraints
+    engine.population_config = SimpleNamespace(search_space=SearchSpace(),
+                                               constraints=PopulationConstraints([], None))
     engine.strategy_config = {"method": "basin_hopping"}
     worker = create_worker({"potential": {"provider": "emt"},
                             "executor": {"provider": "ase", "method": "spc"},

@@ -114,7 +114,7 @@ def finalize_checkpoints(directory):
 
 def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, directory,
                        archive=False, record_trial=None, restart_chains=None, random_streams=None, store_history=True,
-                       on_progress=None, move_logger=None, fragment_detection=None):
+                       on_progress=None, move_logger=None, fragment_detection=None, validate_candidate=None):
     """Advance a generation through round barriers, returning when work is pending.
 
     Pending inputs are durable before submission. Live proposals borrow distinct
@@ -147,6 +147,9 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
     resumed = (directory / 'current.json').exists()
     if resumed:
         checkpoint, (state, atoms) = read_snapshot(directory, _read_round)
+        if validate_candidate is not None:
+            for accepted in atoms:
+                validate_candidate(accepted, 'BH restored accepted structure', calculation_result=True)
         if state["total_steps"] != mcsteps or state["count"] != len(starts):
             raise ValueError("Incompatible BH round checkpoint; use the original recipe or start a new run.")
         rng.bit_generator.state = state["rng"]
@@ -210,6 +213,9 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
             trials = [_load_trial(pending / f"trial-{i:06d}.json")
                       for i, entry in enumerate(data["entries"]) if entry["valid"]]
             if trials:
+                if validate_candidate is not None:
+                    for trial in trials:
+                        validate_candidate(trial, 'BH restored proposal')
                 worker.run(trials)
         else:
             staging = directory / f"proposing-{step:06d}"
@@ -236,6 +242,8 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
                     if not proposal.valid:
                         continue
                     stack.enter_context(proposal)
+                    if validate_candidate is not None:
+                        validate_candidate(accepted, 'BH proposal')
                     proposal.set_info("confid", index)
                     entry["tags"] = accepted.get_tags()
                     from ..population.search_space import membership
@@ -278,6 +286,8 @@ def run_hopping_rounds(starts, worker, operators, probabilities, mcsteps, rng, d
             if entry.get("search_space") is not None:
                 from ..population.search_space import set_membership
                 set_membership(trial, entry["search_space"])
+            if validate_candidate is not None:
+                validate_candidate(trial, 'BH relaxed proposal', calculation_result=True)
             trial.info.pop("bond_change", None)
             if "bond_change" in entry["metadata"]:
                 trial.info["bond_change"] = copy.deepcopy(entry["metadata"]["bond_change"])

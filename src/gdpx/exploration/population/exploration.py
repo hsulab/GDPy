@@ -154,13 +154,16 @@ class PopulationBasedExploration(BaseExploration):
     def _prepare_search_runtime(self, runtime):
         policy = self.population_config.search_space
         prepared = policy.prepare_runtime(runtime)
+        prepared = self.population_config.constraints.prepare_runtime(prepared)
         simulation = self.strategy_config.get("simulation")
-        if simulation is not None and policy.definition.get("frozen") is not None:
-            # Both SA stages inherit an explicit frozen selection if no constraint is given.
-            simulation = policy.prepare_runtime({"executor": simulation})["executor"]
+        if simulation is not None:
+            simulation = self.population_config.constraints.prepare_runtime({"executor": simulation})["executor"]
             self.strategy_config["simulation"] = simulation
         policy.bind_runtime(prepared, simulation)
         return prepared
+
+    def _prepare_population_constraints(self):
+        self.population_config.constraints.bind_directory(self.directory)
 
     def register_runtime(self, runtime):
         from gdpx.providers.configuration import RuntimeConfig

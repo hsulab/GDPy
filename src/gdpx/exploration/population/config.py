@@ -96,6 +96,10 @@ class PopulationConfig:
         if self.modern_layout:
             from .construction import ConstructionSpace
             self.construction = ConstructionSpace(self.public_space, self.periodic)
+        from .constraints import PopulationConstraints
+        self.constraints = PopulationConstraints(params.get('constraints'),
+            self.construction.substrate if self.construction is not None else None)
+        self.search_space.population_constraints = self.constraints
         self.comparator_config = copy.deepcopy(params.get("comparator", {"method": "interatomic_distance"}))
         thanos = params.get("thanos")
         self.extinct_callbacks = None
@@ -233,6 +237,7 @@ class PopulationConfig:
                     output = [frame.copy() for frame in frames]
                     for frame in output:
                         self.construction.prepare_candidate(frame)
+                        self.constraints.apply(frame, 'builder output')
                     from gdpx.sampling.restraints import validate_restraints
                     return [frame for frame in output if validate_restraints(
                         frame, _restraints, self.search_space.select(frame), use_fragments=self.use_fragments)]
@@ -332,7 +337,7 @@ class PopulationConfig:
         return frames
 
     def validate_candidate(self, atoms: Atoms, source: str, index: Optional[int] = None, *, reset_search_space=False,
-                           resolve_search_space=True) -> None:
+                           resolve_search_space=True, calculation_result=False) -> None:
         """Validate population-wide system invariants for a candidate."""
         location = source if index is None else f"{source} candidate {index}"
         expected_pbc = np.full(3, self.periodic, dtype=bool)
@@ -357,7 +362,10 @@ class PopulationConfig:
                 )
 
         if resolve_search_space:
-            self.search_space.resolve(atoms, reset=reset_search_space)
+            self.constraints.apply(atoms, location)
+            self.search_space.resolve(atoms, reset=reset_search_space, check_runtime=not calculation_result)
+        else:
+            self.constraints.apply(atoms, location, template=True)
 
     @staticmethod
     def _require_builders(builders: Mapping, names) -> None:

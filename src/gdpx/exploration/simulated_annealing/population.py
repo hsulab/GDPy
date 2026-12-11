@@ -155,6 +155,7 @@ class PopulationAnnealing(PopulationBasedExploration):
                 frame.set_tags(tags)
                 from ..population.search_space import transfer_membership
                 transfer_membership(source, frame)
+                self.population_config.validate_candidate(frame, f'SA {stage} result', calculation_result=True)
             by_name[name] = trajectory
         if set(by_name) | set(failed) != expected:
             raise RuntimeError(f"Missing or duplicate SA {stage} results.")
@@ -245,6 +246,7 @@ class PopulationAnnealing(PopulationBasedExploration):
         return frames, records
 
     def run(self):
+        self._prepare_population_constraints()
         state = self._checkpoint()
         database = GlobalOptimisationDatabase(self.directory / "candidates.db")
         population_current = False
