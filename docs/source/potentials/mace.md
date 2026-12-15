@@ -72,6 +72,43 @@ executor:
   method: spc
 ```
 
+### Symmetrix + LAMMPS
+
+Set `lammps_interface: symmetrix` to use the Symmetrix pair style.
+Export the original MACE checkpoint with the same Symmetrix version used
+to build LAMMPS; a TorchScript `_compiled.model` is not a Symmetrix model:
+
+```shell
+symmetrix_extract_mace --model mace.model --atomic-numbers 1 8 --output mace.json
+```
+
+```yaml
+potential:
+  provider: mace
+  backend: lammps
+  parameters:
+    lammps_interface: symmetrix
+    model: ./mace.json
+    type_list: [H, O]
+    precision: float64
+    command: /path/to/lmp -k on g 1 -sf kk -pk kokkos newton on neigh half
+executor:
+  provider: lammps
+  method: spc
+```
+
+`float64` selects `symmetrix/mace`; `float32` (the provider default)
+selects `symmetrix/mace/float32`. The command above uses a CUDA/Kokkos
+build with one visible GPU per process. For CPU execution, omit the
+Kokkos flags and use a compatible CPU build. GDP does not add launcher
+or GPU flags automatically. The element order in `type_list` determines
+LAMMPS atom types and is preserved in `pair_coeff`.
+
+The default `lammps_interface: mace` retains the original
+`mace no_domain_decomposition` TorchScript interface.
+See the [Symmetrix LAMMPS instructions](https://github.com/wcwitt/symmetrix/tree/main/pair_symmetrix)
+for supported builds and model export.
+
 ### parameter notes
 
 `model` accepts an existing path or list of paths. The ASE adapter passes
