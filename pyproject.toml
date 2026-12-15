@@ -51,6 +51,8 @@ deepmd-cu12 = ["deepmd-kit[gpu,cu12]>=3,<4", "dpdata"]
 mattersim = ["mattersim>=1.2.3,<2"]
 reax = ["xreac[ase] @ git+https://github.com/hsulab/xreac.git@2d0f2bda35056a1ac941a68d4df16670923ccfd5"]
 mace = ["mace-torch", "torch>=1.12,!=2.4.1"]
+# Modern NequIP for compiled ASE inference and model export.
+nequip = ["nequip>=0.19", "torch>=2.3"]
 reann = ["torch>=2.0", "opt_einsum>=3.2.0"]
 tace = ["tace @ git+https://github.com/xvzemin/tace.git@90e241bc9c74f7ed5c1e0be42fe7aee4bf5e9896"]
 # Prophet extras require Python >=3.11; kernels additionally require a CUDA toolchain.

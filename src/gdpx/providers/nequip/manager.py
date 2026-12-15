@@ -42,25 +42,17 @@ class NequipManager(BasePotentialManager):
             if not models:
                 self.calc = calc
                 return
-            torch = import_optional(
-                "torch", package="torch", purpose="use NequIP inference"
-            )
             NequIPCalculator = import_optional(
-                "nequip.ase", package="nequip", purpose="use NequIP inference"
+                "nequip.integrations.ase", package="nequip", purpose="use NequIP compiled-model inference"
             ).NequIPCalculator
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-
-            shared_params = dict(species_to_type_name={k: k for k in type_list}, device=device)
-            params_list = []
-            for m in models:
-                specific_params = copy.deepcopy(shared_params)
-                specific_params["model_path"] = m
-                params_list.append(specific_params)
-            num_models = len(models)
-            if num_models > 0:
-                calc = build_a_committee_calculator(
-                    NequIPCalculator.from_deployed_model, params_list, estimate_uncertainty=estimate_uncertainty
-                )
+            calc_params.setdefault("device", "cpu")
+            if type_list:
+                calc_params.setdefault("chemical_species_to_atom_type_map", {k: k for k in type_list})
+            params_list = [dict(copy.deepcopy(calc_params), compile_path=m) for m in models]
+            calc = build_a_committee_calculator(
+                NequIPCalculator.from_compiled_model, params_list,
+                estimate_uncertainty=estimate_uncertainty,
+            )
         elif self.calc_backend == "lammps":
             from gdpx.providers.lammps.execution import Lammps
 
