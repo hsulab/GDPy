@@ -74,7 +74,7 @@ executor:
 
 ### Symmetrix + LAMMPS
 
-Set `lammps_interface: symmetrix` to use the Symmetrix pair style.
+Set `interface: symmetrix` to use the Symmetrix pair style.
 Export the original MACE checkpoint with the same Symmetrix version used
 to build LAMMPS; a TorchScript `_compiled.model` is not a Symmetrix model:
 
@@ -87,7 +87,7 @@ potential:
   provider: mace
   backend: lammps
   parameters:
-    lammps_interface: symmetrix
+    interface: symmetrix
     model: ./mace.json
     type_list: [H, O]
     precision: float64
@@ -104,7 +104,7 @@ Kokkos flags and use a compatible CPU build. GDP does not add launcher
 or GPU flags automatically. The element order in `type_list` determines
 LAMMPS atom types and is preserved in `pair_coeff`.
 
-The default `lammps_interface: mace` retains the original
+The default `interface: default` retains the original
 `mace no_domain_decomposition` TorchScript interface.
 See the [Symmetrix LAMMPS instructions](https://github.com/wcwitt/symmetrix/tree/main/pair_symmetrix)
 for supported builds and model export.
@@ -163,3 +163,41 @@ MP-0a Small and MP-0b Small were tested on their standard paths only.
 MP-0b2 Small was the fastest of these tested configurations. Compilation made
 OMAT-0 Small about twice as fast as its standard path and three times faster
 than compiled OMAT-0 Medium.
+
+## interface selection
+
+Both `backend: ase` and `backend: lammps` accept
+`potential.parameters.interface: default | symmetrix` (default: `default`).
+The former `lammps_interface` parameter has been removed and raises a migration
+error. Replace its value `mace` with `interface: default`, or
+`symmetrix` with `interface: symmetrix`.
+
+Export the model with `symmetrix_extract_mace` using the same Symmetrix version
+as the runtime. Both Symmetrix backends require an exported `.json` file.
+
+```yaml
+potential:
+  provider: mace
+  backend: ase
+  parameters:
+    interface: symmetrix
+    model: ./mace.json
+    type_list: [H, O]
+    precision: float32
+    use_kokkos: true
+executor:
+  provider: ase
+  method: spc
+```
+
+For ASE, this selects `symmetrix.Symmetrix`. `use_kokkos` defaults to
+`true` and selects the installed Kokkos implementation; set `false` for
+non-Kokkos CPU evaluation. GPU execution requires a CUDA-enabled build.
+`precision` defaults to `float32` and also accepts `float64`.
+Multiple JSON models support committees via `estimate_uncertainty: true`.
+
+For LAMMPS, set both backend and executor to `lammps`, remove
+`use_kokkos`, and supply `command` for a Symmetrix-enabled LAMMPS binary.
+Float32 selects `symmetrix/mace/float32`; float64 selects
+`symmetrix/mace`. For Kokkos GPU execution, include
+`-k on g 1 -sf kk -pk kokkos newton on neigh half` in the command.
