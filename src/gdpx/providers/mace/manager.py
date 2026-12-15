@@ -1,7 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*
-
-
 import copy
 import importlib
 import importlib.util
@@ -185,7 +181,3 @@ class MaceManager(BasePotentialManager[CalcType]):
             ...
 
         return
-
-
-if __name__ == "__main__":
-    ...

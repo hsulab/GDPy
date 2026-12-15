@@ -1,7 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*
-
-
 import copy
 
 from gdpx.providers.ase.backend import DummyCalculator
@@ -87,7 +83,3 @@ class NequipManager(BasePotentialManager):
 
         self.calc = calc
         return
-
-
-if __name__ == "__main__":
-    ...
