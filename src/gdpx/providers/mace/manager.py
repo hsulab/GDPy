@@ -97,13 +97,28 @@ class MaceManager(BasePotentialManager[CalcType]):
 
             command = calc_params.pop("command", "lmp")
 
-            # LAMMPS builds a periodic graph rather than treating ghost atoms
-            # as independent nodes.
-            pair_style = "mace no_domain_decomposition"
-
-            num_models = len(models)
-            if num_models != 1:
-                raise Exception("MACE-LAMMPS only supports one model.")
+            interface = calc_params.pop("lammps_interface", "mace")
+            if len(models) != 1:
+                raise ValueError("MACE-LAMMPS only supports one model.")
+            if interface == "mace":
+                # The original TorchScript interface builds a periodic graph.
+                pair_style = "mace no_domain_decomposition"
+            elif interface == "symmetrix":
+                if not models[0].endswith(".json"):
+                    raise ValueError(
+                        "Symmetrix requires an exported JSON model; use "
+                        "symmetrix_extract_mace on the original MACE checkpoint."
+                    )
+                if precision not in ("float32", "float64"):
+                    raise ValueError("Symmetrix precision must be float32 or float64.")
+                pair_style = "symmetrix/mace"
+                if precision == "float32":
+                    pair_style += "/float32"
+            else:
+                raise ValueError(
+                    f"Unknown MACE lammps_interface {interface!r}; "
+                    "choose 'mace' or 'symmetrix'."
+                )
             pair_coeff = f"* * {str(models[0])} " + "{type_list}"
 
             calc = Lammps(

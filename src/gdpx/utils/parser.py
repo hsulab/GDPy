@@ -58,6 +58,13 @@ def parse_input_file(
     if input_dict is not None:
         if isinstance(input_dict, dict):
             for key, value in input_dict.items():
+                # Model artifacts may be JSON (e.g. Symmetrix), but are not
+                # nested configuration files. Keep scalar/list model paths.
+                if key in {"model", "models"} and (
+                    isinstance(value, str)
+                    or isinstance(value, list) and all(isinstance(item, str) for item in value)
+                ):
+                    continue
                 key_dict = parse_input_file(value, write_json=False, required=False)
                 if key_dict is not None:
                     input_dict[key] = key_dict

@@ -37,3 +37,24 @@ class InputParserTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             config = [{"output": str(Path(directory) / "future.yaml")}]
             self.assertEqual(parse_input_file(config), config)
+
+def test_json_model_paths_are_not_configuration_includes(tmp_path):
+    import json
+    import yaml
+    from gdpx.cli.compute import load_runtime_input
+
+    model = tmp_path / "model.json"
+    # Invalid JSON ensures the parser does not even attempt to read the artifact.
+    model.write_text("model contents are opaque to the input parser")
+    include = tmp_path / "executor.yaml"
+    include.write_text("provider: lammps\nmethod: spc\n")
+    for key, value in (("model", str(model)), ("model", [str(model)]),
+                       ("models", [str(model)])):
+        source = tmp_path / "runtime.yaml"
+        source.write_text(yaml.safe_dump({
+            "potential": {"provider": "mace", "parameters": {key: value}},
+            "executor": str(include),
+        }))
+        parsed = load_runtime_input(source)
+        assert parsed["potential"]["parameters"][key] == value
+        assert parsed["executor"] == {"provider": "lammps", "method": "spc"}
