@@ -11,6 +11,7 @@ from ..manager_base import BasePotentialManager
 from ..potential_utils import build_a_committee_calculator, canonicalise_input_models
 
 from ..optional import import_optional
+from ..symmetrix_interface import pop_interface, validate_symmetrix, build_symmetrix
 
 CalcType = Calculator
 
@@ -31,9 +32,12 @@ class MaceManager(BasePotentialManager[CalcType]):
 
     def register_calculator(self, calc_params, *agrs, **kwargs):
         """Register the calculator."""
+        calc_params = copy.deepcopy(calc_params)
         super().register_calculator(calc_params, *agrs, **kwargs)
 
-        calc_params = copy.deepcopy(calc_params)
+        interface = pop_interface(calc_params)
+        if interface == "symmetrix" and self.calc_backend not in ("ase", "lammps"):
+            raise ValueError("Symmetrix supports only ASE and LAMMPS backends.")
 
         type_list = calc_params.pop("type_list", [])
 
@@ -48,13 +52,19 @@ class MaceManager(BasePotentialManager[CalcType]):
 
         precision = calc_params.pop("precision", "float32")
 
-        estimate_uncertainty = calc_params.get("estimate_uncertainty", False)
+        estimate_uncertainty = calc_params.pop("estimate_uncertainty", False)
+
+        if interface == "symmetrix":
+            validate_symmetrix(models, precision)
 
         calc = DummyCalculator()
         if self.calc_backend == "ase":
             # Training placeholders must not import the inference runtime.
             if not models:
                 self.calc = calc
+                return
+            if interface == "symmetrix":
+                self.calc = build_symmetrix(models, precision, calc_params, estimate_uncertainty)
                 return
             torch = import_optional(
                 "torch", package="torch", purpose="use MACE inference"
@@ -93,28 +103,14 @@ class MaceManager(BasePotentialManager[CalcType]):
 
             command = calc_params.pop("command", "lmp")
 
-            interface = calc_params.pop("lammps_interface", "mace")
             if len(models) != 1:
                 raise ValueError("MACE-LAMMPS only supports one model.")
-            if interface == "mace":
-                # The original TorchScript interface builds a periodic graph.
+            if interface == "default":
                 pair_style = "mace no_domain_decomposition"
-            elif interface == "symmetrix":
-                if not models[0].endswith(".json"):
-                    raise ValueError(
-                        "Symmetrix requires an exported JSON model; use "
-                        "symmetrix_extract_mace on the original MACE checkpoint."
-                    )
-                if precision not in ("float32", "float64"):
-                    raise ValueError("Symmetrix precision must be float32 or float64.")
+            else:
                 pair_style = "symmetrix/mace"
                 if precision == "float32":
                     pair_style += "/float32"
-            else:
-                raise ValueError(
-                    f"Unknown MACE lammps_interface {interface!r}; "
-                    "choose 'mace' or 'symmetrix'."
-                )
             pair_coeff = f"* * {str(models[0])} " + "{type_list}"
 
             calc = Lammps(
@@ -174,9 +170,15 @@ class MaceManager(BasePotentialManager[CalcType]):
                 ...
             elif isinstance(self.calc, CommitteeCalculator):
                 for c in self.calc.mixer.calcs:
-                    c.models = None
+                    if hasattr(c, "evaluator"):
+                        c.evaluator = None
+                    else:
+                        c.models = None
             else:
-                self.calc.models = None
+                if hasattr(self.calc, "evaluator"):
+                    self.calc.evaluator = None
+                else:
+                    self.calc.models = None
         else:
             ...
 

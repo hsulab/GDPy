@@ -4,6 +4,7 @@ from gdpx.providers.ase.backend import DummyCalculator
 
 from ..manager_base import BasePotentialManager
 from ..optional import import_optional
+from ..symmetrix_interface import pop_interface, validate_symmetrix, build_symmetrix
 from ..potential_utils import build_a_committee_calculator, canonicalise_input_models
 
 
@@ -28,6 +29,10 @@ class NequipManager(BasePotentialManager):
             )
         super().register_calculator(calc_params, *args, **kwargs)
 
+        interface = pop_interface(calc_params)
+        if interface == "symmetrix" and self.calc_backend not in ("ase", "lammps"):
+            raise ValueError("Symmetrix supports only ASE and LAMMPS backends.")
+
         type_list = calc_params.pop("type_list", [])
 
         # Check if all models exist and update the self.calc_params
@@ -35,12 +40,20 @@ class NequipManager(BasePotentialManager):
         models = canonicalise_input_models(calc_params.pop("model", []))
         self.calc_params.update(model=models)
 
+        precision = calc_params.pop("precision", "float32")
+
         estimate_uncertainty = calc_params.pop("estimate_uncertainty", False)
+
+        if interface == "symmetrix":
+            validate_symmetrix(models, precision)
 
         calc = DummyCalculator()
         if self.calc_backend == "ase":
             if not models:
                 self.calc = calc
+                return
+            if interface == "symmetrix":
+                self.calc = build_symmetrix(models, precision, calc_params, estimate_uncertainty)
                 return
             NequIPCalculator = import_optional(
                 "nequip.integrations.ase", package="nequip", purpose="use NequIP compiled-model inference"
@@ -60,6 +73,12 @@ class NequipManager(BasePotentialManager):
 
             if models:
                 pair_style = "nequip"
+                if interface == "symmetrix":
+                    if len(models) != 1:
+                        raise ValueError("NequIP-Symmetrix LAMMPS only supports one model.")
+                    pair_style = "symmetrix/nequip"
+                    if precision == "float32":
+                        pair_style += "/float32"
                 pair_coeff = f"* * {str(models[0])}" + " {type_list}"
                 calc = Lammps(
                     command=command,
@@ -69,7 +88,9 @@ class NequipManager(BasePotentialManager):
                 )
                 # Update several extra parameters
                 calc.set(units="metal", atom_style="atomic")
-                calc.set(newton="off")
+                calc.set(newton="on" if interface == "symmetrix" else "off")
+                if interface == "symmetrix":
+                    calc.set(atom_modify="map yes")
         else:
             ...
 
