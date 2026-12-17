@@ -199,6 +199,9 @@ class LmpDriver(BaseDriver):
         run_params = self.setting.get_init_params()
         run_params.update(**self.setting.get_run_params(**kwargs))
 
+        # Bind configured PLUMED input before writing its file or LAMMPS fixes.
+        self.calc.set(plumed=run_params.get("plumed"))
+
         prev_temperature, prev_pressure = self.setting.temp, self.setting.press
 
         curr_temperature, curr_pressure, finish_steps = self._prepare_restart(ckpt_wdir, run_params)

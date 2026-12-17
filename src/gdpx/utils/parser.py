@@ -54,6 +54,10 @@ def parse_input_file(
                 raise
             input_dict = None
 
+    if input_dict is not None and isinstance(input_fpath, (str, pathlib.Path)):
+        from gdpx.providers.plumed_template import resolve_plumed_template_paths
+        resolve_plumed_template_paths(input_dict, json_path)
+
     # Recursively read internal json or yaml files
     if input_dict is not None:
         if isinstance(input_dict, dict):

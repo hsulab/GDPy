@@ -669,6 +669,14 @@ def scheduler_component(value: Any) -> SchedulerConfig:
 
 
 def _parse_v4(raw: dict) -> RuntimeConfig:
+    # Freeze rendered text before runtime fingerprints and scheduler plans are made.
+    executor_value = raw.get("executor", {})
+    if isinstance(executor_value, Mapping) and executor_value.get("provider") == "lammps":
+        parameters = executor_value.get("parameters", {})
+        setup = parameters.get("setup", parameters)
+        if isinstance(setup, dict) and isinstance(setup.get("plumed"), Mapping):
+            from .plumed_template import render_plumed_template
+            setup["plumed"] = render_plumed_template(setup["plumed"])
     try:
         potential = _component(raw.pop("potential"), "potential")
         executor = _component(raw.pop("executor"), "executor", require_method=True)

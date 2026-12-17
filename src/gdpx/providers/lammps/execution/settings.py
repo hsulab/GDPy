@@ -17,7 +17,7 @@ class LmpDriverSetting(DriverSetting):
     neighbor: str = "2.0 bin"
     neigh_modify: Optional[str] = "every 10 check yes"
     extra_fix: list[str] = dataclasses.field(default_factory=list)
-    plumed: Optional[str] = None
+    plumed: Optional[str | list[str]] = None
     num_replicas: int = 1
     replica_temperatures: Optional[list[float]] = None
     temper_period: int = 500
@@ -25,6 +25,13 @@ class LmpDriverSetting(DriverSetting):
     temper_freq: int = 127
 
     def __post_init__(self):
+        if self.plumed is not None:
+            if self.task != "md":
+                raise ValueError("PLUMED input is supported only for LAMMPS MD.")
+            lines = self.plumed.splitlines() if isinstance(self.plumed, str) else self.plumed
+            if not isinstance(lines, (list, tuple)) or not lines or not all(isinstance(line, str) for line in lines):
+                raise ValueError("plumed must be nonempty input text or a list of input lines.")
+            self.plumed = [line.rstrip("\n") + "\n" for line in lines]
         if self.task == "min":
             self._internals.update(etol=self.emax, ftol=self.fmax)
         if self.task == "md":

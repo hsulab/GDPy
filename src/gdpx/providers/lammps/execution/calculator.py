@@ -479,5 +479,6 @@ class Lammps(FileIOCalculator):
             if not has_temper:
                 if self.plumed is not None:
                     lines.append("fix             metad all plumed plumedfile plumed.inp outfile plumed.out")
+                    lines.append("fix_modify      metad energy yes")
                 lines.append(f"run             {self.steps}")
         return "\n".join(lines) + "\n"
