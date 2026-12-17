@@ -170,3 +170,56 @@ dispatch policies. Each member of that list may define its own broadcasts;
 gdpx flattens the resolved runtimes in source order.
 
 For an ordered sequence of calculations, see {doc}`runtime-chain`.
+
+## compact value expressions
+
+A broadcast value may also be a string expression. Supported forms are numeric
+lists, `range(stop)` / `range(start, stop[, step])`,
+`linspace(start, stop, count)` (inclusive endpoints), `round(values, digits)`,
+and `zip(name=values, ...)`. Expressions use a small parser, not Python `eval`;
+attribute access, comprehensions, imports, and arbitrary functions are rejected.
+Lists must be nonempty, finite, and contain at most 10000 values.
+
+```yaml
+executor:
+  broadcast:
+    setup.plumed.parameters: >-
+      zip(distance=round(linspace(2.0, 4.0, 21), 2),
+          angle=round(linspace(2.7, 2.9, 21), 2))
+```
+
+`zip` creates one parameter dictionary per window and requires equal column
+lengths. This is one broadcast dimension; separate broadcast paths still form
+a Cartesian product. For measured, irregular centers use compact literal
+columns, e.g. `zip(distance=[4.08,4.17], angle=[2.88,2.89])`, to preserve the
+original values exactly. Expanded values and rendered templates are stored in
+the frozen plan; expressions do not execute on compute nodes.
+
+### choose how parameter lists are mapped
+
+Use the explicit `mode` form to choose between corresponding pairs (`zip`) and
+all combinations (`product`, also the default for the older path-to-list form):
+
+```yaml
+executor:
+  broadcast:
+    mode: zip
+    parameters:
+      setup.plumed.parameters.distance: "2.05 2.14 2.24"
+      setup.plumed.parameters.angle: "2.71 2.72 2.74"
+```
+
+This creates three parameter sets. `mode: product` creates nine instead.
+Zip requires equal lengths; it does not silently truncate or repeat a shorter
+list. Parameters outside the broadcast stay constant. Each component's mode
+applies to its own parameter lists; executor and modifier variants still combine
+by Cartesian product.
+
+Numeric strings also accept whitespace-separated `start:stop:step` ranges,
+following the numeric group-expression convention: `"2.0:2.4:0.1 4.17"`.
+An endpoint is included when reached by the step; order and duplicates are
+preserved. YAML lists and `round(linspace(...), digits)` expressions remain valid.
+
+This mode controls mapping **between parameters**. `dispatch.pairing: zip`
+separately maps the expanded runtimes to input structures. Neither changes the
+frozen inputs of running jobs.
