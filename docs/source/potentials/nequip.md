@@ -59,7 +59,7 @@ potential:
   provider: nequip
   backend: lammps  # Optional; default for the lammps executor.
   parameters:
-    model: ./deployed_lammps_model.pth
+    model: ./model.nequip.pt2
     type_list: [H, O]
     command: lmp
 executor:
@@ -74,7 +74,7 @@ potential:
   provider: nequip
   backend: lammps  # Required; overrides the default backend for the ase executor.
   parameters:
-    model: ./deployed_lammps_model.pth
+    model: ./model.nequip.pt2
     type_list: [H, O]
     command: lmp
 executor:
@@ -101,10 +101,50 @@ Allegro now defaults to direct ASE inference for that executor. Remove a redunda
 ## interface selection
 
 Both `backend: ase` and `backend: lammps` accept
-`potential.parameters.interface: default | symmetrix` (default: `default`).
-The former `lammps_interface` parameter has been removed and raises a migration
-error. Replace its value `mace` with `interface: default`, or
-`symmetrix` with `interface: symmetrix`.
+`potential.parameters.interface: default | legacy | symmetrix` (default: `default`).
+The former `lammps_interface` parameter remains unsupported.
+
+| Interface | ASE | LAMMPS |
+| --- | --- | --- |
+| `default` | Modern `from_compiled_model` loader | Modern `pair_nequip_allegro` plugin |
+| `legacy` | `nequip.ase.NequIPCalculator.from_deployed_model` | Older `pair_nequip` plugin |
+| `symmetrix` | `symmetrix.Symmetrix` | `symmetrix/nequip` pair style |
+
+Modern LAMMPS requires a `.nequip.pth` or `.nequip.pt2` compiled model.
+For AOTInductor, compile separately for each target:
+
+```bash
+nequip-compile model.nequip.zip model-ase.nequip.pt2 --device cpu --mode aotinductor --target ase
+nequip-compile model.nequip.zip model-lammps.nequip.pt2 --device cpu --mode aotinductor --target pair_nequip
+```
+
+Use a matching modern LAMMPS executable with AOTI support for `.nequip.pt2`.
+Both modern and legacy native interfaces emit `pair_style nequip` and
+`newton off`; `command` must select the correct plugin build. Native
+`pair_nequip` supports one MPI rank. See the
+[modern plugin instructions](https://github.com/mir-group/pair_nequip_allegro).
+
+For older deployed models, explicitly set `interface: legacy` and use an
+environment with NequIP <0.7 for ASE, or an older `pair_nequip` LAMMPS build.
+For example:
+
+```yaml
+potential:
+  provider: nequip
+  backend: ase
+  parameters:
+    interface: legacy
+    model: ./deployed_model.pth
+    type_list: [H, O]
+executor:
+  provider: ase
+  method: spc
+```
+
+Legacy ASE accepts `species_to_type_name` and defaults to CUDA when available,
+otherwise CPU; `device` overrides that selection. Both native ASE interfaces
+support committees. There is no automatic fallback between modern and legacy
+loaders. The `.[nequip]` extra installs modern dependencies, not the legacy API.
 
 Export the model with `symmetrix_extract_nequip` using the same Symmetrix version
 as the runtime. Both Symmetrix backends require an exported `.json` file.
