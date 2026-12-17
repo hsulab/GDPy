@@ -51,6 +51,7 @@ class PotentialSpec:
     version: Optional[str] = None
     method: str = "default"
     backend: Optional[str] = None
+    interface: Optional[str] = None
 
     def __post_init__(self) -> None:
         if not self.provider or not self.method:

@@ -8,6 +8,7 @@ NEQUIP_PROVIDER = manager_provider(
     "gdpx.providers.nequip.manager",
     "NequipManager",
     {"ase.calculator": ("ase", "lammps"),"lammps.potential":"lammps"},
+    interfaces=("default", "legacy", "symmetrix"),
     trainer=("gdpx.providers.nequip.trainer", "NequipTrainer"),
 )
 

@@ -58,8 +58,7 @@ def test_native_lammps_interfaces(tmp_path, interface, suffix, executor):
     model = tmp_path / ("model" + suffix)
     model.touch()
     runtime = get_provider_manager().resolve_runtime({
-        "potential": {"provider": "nequip", "backend": "lammps", "parameters": {
-            "interface": interface, "model": str(model), "type_list": ["Cu"],
+        "potential": {"provider": "nequip", "backend": "lammps", "interface": interface, "parameters": { "model": str(model), "type_list": ["Cu"],
             "command": "/custom/lmp-" + interface,
         }},
         "executor": {"provider": executor, "method": "spc"},

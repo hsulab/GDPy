@@ -342,11 +342,16 @@ class ComponentConfig:
 @dataclass(frozen=True)
 class PotentialConfig(ComponentConfig):
     backend: Optional[str] = None
+    interface: Optional[str] = None
 
     def __post_init__(self):
         super().__post_init__()
         if self.backend is not None and (not isinstance(self.backend, str) or not self.backend):
             raise ProviderConfigurationError("Potential backend must be a nonempty string.")
+        if self.interface is not None and (not isinstance(self.interface, str) or not self.interface):
+            raise ProviderConfigurationError("Potential interface must be a nonempty string.")
+        if self.provider in ("mace", "nequip") and "interface" in self.parameters:
+            raise ProviderConfigurationError("Unknown potential parameter: interface.")
         if self.provider in ("vasp", "cp2k") and "interface" in self.parameters:
             raise ProviderConfigurationError(
                 "Move parameters.interface to potential.backend; "
@@ -365,6 +370,8 @@ class PotentialConfig(ComponentConfig):
         data = super().to_dict()
         if self.backend is not None:
             data["backend"] = self.backend
+        if self.interface is not None:
+            data["interface"] = self.interface
         return data
 
 
@@ -552,6 +559,7 @@ class RuntimeConfig:
             self.potential.parameters,
             method=self.potential.method or "default",
             backend=self.potential.backend,
+            interface=self.potential.interface,
         )
 
     def modifier_specs(self) -> Tuple[ModifierSpec, ...]:
@@ -568,6 +576,7 @@ def _component(value: Any, label: str, *, require_method: bool = False) -> Compo
     method = data.pop("method", None)
     parameters = data.pop("parameters", {})
     backend = data.pop("backend", None) if label in ("potential", "modifier") else None
+    interface = data.pop("interface", None) if label == "potential" else None
     if data:
         raise ProviderConfigurationError(f"Unknown {label} fields: {', '.join(sorted(data))}.")
     if not isinstance(parameters, Mapping):
@@ -599,7 +608,7 @@ def _component(value: Any, label: str, *, require_method: bool = False) -> Compo
                     evaluation_executor(setup["evaluation"],
                                         "min" if method == "biased_monte_carlo" else "spc")
     if label == "potential":
-        return PotentialConfig(str(provider or ""), method, parameters, backend)
+        return PotentialConfig(str(provider or ""), method, parameters, backend, interface)
     if label == "modifier":
         return ModifierConfig(str(provider or ""), method, parameters, backend)
     return ComponentConfig(str(provider or ""), method, parameters)

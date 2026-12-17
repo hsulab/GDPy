@@ -13,9 +13,9 @@ def test_mace_interfaces(tmp_path, interface, precision, style):
     model = tmp_path / ("model.json" if interface == "symmetrix" else "model.pt")
     model.touch()
     runtime = get_provider_manager().resolve_runtime({
-        "potential": {"provider": "mace", "backend": "lammps", "parameters": {
+        "potential": {"provider": "mace", "backend": "lammps", "interface": interface, "parameters": {
             "model": str(model), "type_list": ["O", "H"],
-            "interface": interface, "precision": precision,
+            "precision": precision,
             "command": "/custom/lmp -k on g 1 -sf kk",
         }},
         "executor": {"provider": "lammps", "method": "spc"},

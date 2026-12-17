@@ -9,6 +9,7 @@ MACE_PROVIDER = manager_provider(
     "gdpx.providers.mace.manager",
     "MaceManager",
     {"ase.calculator":"ase","lammps.potential":"lammps"},
+    interfaces=("default", "symmetrix"),
     trainer=("gdpx.providers.mace.trainer", "MaceTrainer"),
 )
 MACE_PROVIDER = add_capabilities(

@@ -4,7 +4,7 @@ import importlib
 from dataclasses import replace
 from typing import Any, Mapping, Union
 
-from gdpx.providers.adapters import BackendFactory, BackendMaterializer, select_backend
+from gdpx.providers.adapters import BackendFactory, BackendMaterializer, select_backend, select_interface
 from gdpx.providers.capabilities import CapabilityKind
 from gdpx.providers.configuration import RuntimeConfig, resolve_executor_parameters
 from gdpx.providers.errors import MaterializationError, MissingCapabilityError
@@ -39,6 +39,8 @@ class RuntimeResolver:
         if target is None:
             if config.potential.backend is not None:
                 raise MaterializationError("Legacy executor does not support explicit potential.backend.")
+            if config.potential.interface not in (None, "default"):
+                raise MaterializationError("Executor does not support potential.interface.")
             materialization = Materialization(
                 target=f"{config.executor.provider}.legacy",
                 payload=getattr(potential, "calc", potential),
@@ -56,9 +58,12 @@ class RuntimeResolver:
                     f"{config.executor.provider!r}/{config.executor.method!r}."
                 ) from error
             selected = select_backend(materializer, config.potential.backend)
+            interface = select_interface(materializer, config.potential.interface, backend=selected)
             config = replace(config, potential=replace(config.potential, backend=selected))
             try:
                 kwargs = {"backend": selected} if isinstance(materializer, BackendMaterializer) else {}
+                if config.potential.interface is not None:
+                    kwargs["interface"] = interface
                 materialization = materializer.materialize(potential, target, **kwargs)
             except MaterializationError:
                 raise

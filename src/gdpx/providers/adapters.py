@@ -70,6 +70,20 @@ def select_backend(materializer, backend=None):
     return default
 
 
+def select_interface(materializer, interface=None, *, backend=None):
+    """Validate interface selection against the chosen implementation."""
+    if isinstance(materializer, BackendMaterializer):
+        selected = materializer.select_backend(backend)
+        return select_interface(materializer.backends[selected], interface)
+    choices = getattr(materializer, "interfaces", ("default",))
+    selected = "default" if interface is None else interface
+    if selected not in choices:
+        raise MaterializationError(
+            f"Unsupported interface {selected!r}; supported interfaces: {', '.join(choices)}."
+        )
+    return selected
+
+
 def prepare_ase_calculator(calculator):
     # ASE owns ionic motion; a LAMMPS calculator must only evaluate the geometry.
     from .lammps.execution import Lammps
@@ -119,13 +133,17 @@ class ManagerMaterializer:
     module: str
     manager_class: str
     backend: str
+    interfaces: tuple[str, ...] = ("default",)
 
-    def materialize(self, potential: ProviderPotential, target: str | None = None, **context: Any):
+    def materialize(self, potential: ProviderPotential, target: str | None = None, *, interface=None, **context: Any):
         if not isinstance(potential, ProviderPotential) or potential.provider != self.provider:
             raise TypeError(f"Expected ProviderPotential for {self.provider!r}.")
         manager = _load(self.module, self.manager_class)()
         parameters = thaw(potential.parameters)
         parameters["backend"] = self.backend
+        selected_interface = select_interface(self, interface)
+        if self.interfaces != ("default",):
+            parameters["interface"] = selected_interface
         manager.register_calculator(parameters)
         if target == "ase.calculator":
             return AseCalculatorMaterialization(prepare_ase_calculator(manager.calc))
@@ -197,6 +215,8 @@ def manager_provider(
     manager_class: str,
     targets: Mapping[str, str | tuple[str, ...]],
     trainer: tuple[str, str] | None = None,
+    *,
+    interfaces: tuple[str, ...] = ("default",),
 ) -> Provider:
     """Build a descriptor from implementation paths declared by one provider."""
     capabilities: dict[CapabilityKind, dict[str, object]] = {
@@ -205,7 +225,7 @@ def manager_provider(
             target: BackendMaterializer(
                 backend if isinstance(backend, str) else backend[0],
                 {
-                    item: ManagerMaterializer(name, manager_module, manager_class, item)
+                    item: ManagerMaterializer(name, manager_module, manager_class, item, interfaces)
                     for item in ((backend,) if isinstance(backend, str) else backend)
                 },
             )
