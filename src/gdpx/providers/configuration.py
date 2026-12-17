@@ -205,17 +205,27 @@ def _broadcast_target(parameters: Any, parts: tuple[str, ...], label: str):
 
 def _prepare_parameter_broadcast(
     component: Mapping[str, Any], label: str
-) -> tuple[dict[str, Any], list[tuple[tuple[str, ...], list[Any]]]]:
+) -> tuple[dict[str, Any], list[tuple[tuple[str, ...], list[Any]]], str]:
     """Remove and validate one component-local parameter broadcast."""
     component = copy.deepcopy(dict(component))
     marker = object()
     broadcast = component.pop("broadcast", marker)
     if broadcast is marker or broadcast is None:
-        return component, []
+        return component, [], "product"
     if not isinstance(broadcast, Mapping) or not broadcast:
         raise ProviderConfigurationError(
             f"{label.capitalize()} broadcast must be a nonempty mapping of parameter paths to value lists."
         )
+
+    mode = "product"
+    if "mode" in broadcast and "parameters" in broadcast:
+        if set(broadcast) != {"mode", "parameters"}:
+            raise ProviderConfigurationError("Broadcast mode form accepts only mode and parameters.")
+        mode, broadcast = broadcast["mode"], broadcast["parameters"]
+        if mode not in ("zip", "product"):
+            raise ProviderConfigurationError("Broadcast mode must be zip or product.")
+        if not isinstance(broadcast, Mapping) or not broadcast:
+            raise ProviderConfigurationError("Broadcast parameters must be a nonempty mapping.")
 
     parameters = component.get("parameters")
     if parameters is None:
@@ -235,6 +245,9 @@ def _prepare_parameter_broadcast(
         parts = tuple(path.split("."))
         if any(parts[: len(other)] == other or other[: len(parts)] == parts for other in paths):
             raise ProviderConfigurationError(f"Overlapping {label} broadcast parameter path: {path}.")
+        if isinstance(values, str):
+            from .broadcast_expression import expand_broadcast_expression
+            values = expand_broadcast_expression(values)
         if not isinstance(values, list) or not values:
             raise ProviderConfigurationError(
                 f"{label.capitalize()} broadcast values for {path} must be a nonempty list."
@@ -242,48 +255,44 @@ def _prepare_parameter_broadcast(
         _broadcast_target(parameters, parts, label)
         paths.append(parts)
         dimensions.append((parts, values))
-    return component, dimensions
+    if mode == "zip" and len({len(values) for _, values in dimensions}) != 1:
+        raise ProviderConfigurationError("Zip broadcast parameter lists must have equal lengths.")
+    return component, dimensions, mode
 
 
 def _expand_runtime_mapping(value: Mapping[str, Any]) -> tuple[RuntimeConfig, ...]:
     """Expand one runtime mapping's component-local parameter broadcasts."""
     raw = copy.deepcopy(dict(value))
-    dimensions: list[tuple[tuple[str, ...], list[Any], str]] = []
+    groups = []
+
+    def add_component(component, prefix, label):
+        clean, dimensions, mode = _prepare_parameter_broadcast(component, label)
+        if dimensions:
+            paths = [(prefix + ("parameters",) + parts, label) for parts, _ in dimensions]
+            values = [values for _, values in dimensions]
+            combinations = zip(*values) if mode == "zip" else itertools.product(*values)
+            groups.append((paths, list(combinations)))
+        return clean
 
     executor = raw.get("executor")
     if isinstance(executor, Mapping):
-        executor, executor_dimensions = _prepare_parameter_broadcast(executor, "executor")
-        raw["executor"] = executor
-        dimensions.extend(
-            (("executor", "parameters", *parts), values, "executor") for parts, values in executor_dimensions
-        )
-
+        raw["executor"] = add_component(executor, ("executor",), "executor")
     modifiers = raw.get("modifiers")
     if isinstance(modifiers, (list, tuple)):
-        clean_modifiers = []
-        for index, modifier in enumerate(modifiers):
-            if not isinstance(modifier, Mapping):
-                clean_modifiers.append(modifier)
-                continue
-            label = f"modifier {index}"
-            modifier, modifier_dimensions = _prepare_parameter_broadcast(modifier, label)
-            clean_modifiers.append(modifier)
-            dimensions.extend(
-                (("modifiers", str(index), "parameters", *parts), values, label)
-                for parts, values in modifier_dimensions
-            )
-        raw["modifiers"] = clean_modifiers
-
-    if not dimensions:
-        return (RuntimeConfig.from_mapping(raw),)
-
+        raw["modifiers"] = [
+            add_component(item, ("modifiers", str(index)), f"modifier {index}")
+            if isinstance(item, Mapping) else item
+            for index, item in enumerate(modifiers)
+        ]
     configs = []
-    for combination in itertools.product(*(values for _, values, _ in dimensions)):
+    for combination in itertools.product(*(values for _, values in groups)):
         expanded = copy.deepcopy(raw)
-        for (parts, _, label), item in zip(dimensions, combination):
-            parent, key = _broadcast_target(expanded, parts, label)
-            parent[key] = copy.deepcopy(item)
+        for (paths, _), items in zip(groups, combination):
+            for (parts, label), item in zip(paths, items):
+                parent, key = _broadcast_target(expanded, parts, label)
+                parent[key] = copy.deepcopy(item)
         configs.append(RuntimeConfig.from_mapping(expanded))
+
     return tuple(configs)
 
 
