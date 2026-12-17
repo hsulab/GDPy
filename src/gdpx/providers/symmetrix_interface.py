@@ -4,14 +4,14 @@ from .optional import import_optional
 from .potential_utils import build_a_committee_calculator
 
 
-def pop_interface(params):
+def pop_interface(params, *, choices=("default", "symmetrix")):
     if "lammps_interface" in params:
         raise ValueError(
             "lammps_interface has been removed; use interface: default or interface: symmetrix."
         )
     interface = params.pop("interface", "default")
-    if interface not in ("default", "symmetrix"):
-        raise ValueError(f"Unknown interface {interface!r}; choose 'default' or 'symmetrix'.")
+    if interface not in choices:
+        raise ValueError(f"Unknown interface {interface!r}; choose from {choices}.")
     return interface
 
 

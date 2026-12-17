@@ -125,8 +125,8 @@ def test_deepmd_imports_on_first_evaluation(monkeypatch, module_name):
     assert len(calls) == 1
     assert calc.results["energy"] == 1.0
 
-@pytest.mark.parametrize("provider", ["nequip", "fairchem"])
-def test_additional_torch_providers_load_only_with_model(monkeypatch, tmp_path, provider):
+@pytest.mark.parametrize("provider,interface", [("nequip", "default"), ("nequip", "legacy"), ("fairchem", "default")])
+def test_additional_torch_providers_load_only_with_model(monkeypatch, tmp_path, provider, interface):
     import importlib
     from ase.calculators.calculator import Calculator
 
@@ -137,6 +137,9 @@ def test_additional_torch_providers_load_only_with_model(monkeypatch, tmp_path, 
             super().__init__()
         @classmethod
         def from_deployed_model(cls, **kwargs):
+            return cls(**kwargs)
+        @classmethod
+        def from_compiled_model(cls, **kwargs):
             return cls(**kwargs)
 
     runtime = SimpleNamespace(
@@ -155,10 +158,16 @@ def test_additional_torch_providers_load_only_with_model(monkeypatch, tmp_path, 
     monkeypatch.setenv("FAIRCHEM_CACHE_DIR", str(tmp_path))
     cls = module.NequipManager if provider == "nequip" else module.FairChemManager
     manager = cls()
-    manager.register_calculator({"backend": "ase", "type_list": ["H"]})
+    params = {"backend": "ase", "type_list": ["H"]}
+    if provider == "nequip":
+        params["interface"] = interface
+    manager.register_calculator(params)
     assert not calls
     model = tmp_path / "model.pt"
     model.write_bytes(b"fixture")
-    manager.register_calculator({"backend": "ase", "model": str(model), "type_list": ["H"]})
-    assert calls == ["torch", "nequip.ase" if provider == "nequip" else "fairchem.core"]
+    manager.register_calculator(dict(params, model=str(model)))
+    expected = ["torch", "fairchem.core"]
+    if provider == "nequip":
+        expected = ["nequip.ase", "torch"] if interface == "legacy" else ["nequip.integrations.ase"]
+    assert calls == expected
     assert isinstance(manager.calc, FakeCalculator)

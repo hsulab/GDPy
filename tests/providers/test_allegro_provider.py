@@ -12,7 +12,7 @@ from gdpx.providers.nequip.manager import NequipManager
 @pytest.mark.parametrize('provider,newton', [('nequip', 'off'), ('allegro', 'on')])
 @pytest.mark.parametrize('executor', ['ase', 'lammps'])
 def test_pair_style_and_executor_routing(provider, newton, executor, tmp_path):
-    model = tmp_path/'model.pth'
+    model = tmp_path/'model.nequip.pth'
     model.touch()
     potential = {'provider': provider, 'parameters': {'model': str(model), 'command': 'lmp'}}
     if provider == 'nequip' or executor == 'ase':
@@ -47,13 +47,13 @@ def test_pair_style_and_executor_routing(provider, newton, executor, tmp_path):
 @pytest.mark.parametrize('manager_cls', [NequipManager, AllegroManager])
 def test_separate_managers_preserve_input_and_canonicalize_models(manager_cls, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path/'model.pth').touch()
-    params = {'backend': 'lammps', 'model': './model.pth', 'type_list': ['H','O']}
+    (tmp_path/'model.nequip.pth').touch()
+    params = {'backend': 'lammps', 'model': './model.nequip.pth', 'type_list': ['H','O']}
     original = copy.deepcopy(params)
     manager = manager_cls()
     manager.register_calculator(params)
     assert params == original
-    assert manager.calc_params['model'] == [str(tmp_path/'model.pth')]
+    assert manager.calc_params['model'] == [str(tmp_path/'model.nequip.pth')]
     assert manager.calc.pair_style == manager.name
 
 
