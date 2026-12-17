@@ -179,3 +179,94 @@ def test_historical_variant_flag_preserves_saved_fingerprints(tmp_path):
     plan = prepare_compute(config, [atoms()], tmp_path)
     submit_compute(plan)
     assert collect_compute(plan).number_of_trajectories == 4
+
+
+def test_zip_broadcast_batches_and_saved_execution(tmp_path):
+    config = swept_config('slurm')
+    config['dispatch'].update(pairing='zip', batch_size=3)
+    frames = [atoms() for _ in range(4)]
+    for i, frame in enumerate(frames):
+        frame.positions[1, 0] += i * 0.1
+    plan = prepare_compute(config, frames, tmp_path)
+    batches = plan.workers[0].batches
+    assert [len(batch.tasks) for batch in batches] == [3, 1]
+    tasks = [task for batch in batches for task in batch.tasks]
+    assert [(task.driver_index, task.structure_index) for task in tasks] == [(i, i) for i in range(4)]
+    worker = create_runtime_workers(plan.config)[0]
+    worker.directory = tmp_path
+    jobs = worker.metadata.inputs.read()['jobs']
+    index = 0
+    for uid, job in jobs.items():
+        assert all(c['dispatch']['pairing'] == 'zip' for c in job['input']['runtime'])
+        for task in range(len(job['input']['indices'])):
+            run_computation(['run'], None, directory=tmp_path, job=uid, task=task)
+            frame = read(tmp_path / f'cand{index}/traj.xyz', index=0)
+            np.testing.assert_allclose(frame.positions, frames[index].positions)
+            assert frame.get_temperature() == pytest.approx(400 + 100 * index, rel=1e-5)
+            index += 1
+    assert index == 4
+    assert prepare_compute(config, frames, tmp_path).plan_id == plan.plan_id
+    config['scheduler']['provider'] = 'direct'
+    direct_plan = prepare_compute(config, frames, tmp_path / 'direct')
+    submit_compute(direct_plan)
+    assert collect_compute(direct_plan).number_of_trajectories == 4
+
+
+@pytest.mark.parametrize('count', [1, 3, 5])
+def test_zip_rejects_length_mismatch(tmp_path, count):
+    config = swept_config()
+    config['dispatch']['pairing'] = 'zip'
+    with pytest.raises(ValueError, match='equal numbers'):
+        prepare_compute(config, [atoms() for _ in range(count)], tmp_path)
+
+
+def test_zip_single_runtime_and_incompatible_groups(tmp_path):
+    config = swept_config()
+    config['dispatch']['pairing'] = 'zip'
+    configs = create_runtime_workers(config)[0].as_dict()
+    plan = prepare_compute(configs[0], [atoms()], tmp_path / 'single')
+    assert len(plan.workers[0].batches[0].tasks) == 1
+    with pytest.raises(ValueError, match='equal numbers'):
+        prepare_compute(configs[0], [atoms(), atoms()], tmp_path / 'mismatch')
+    configs[1]['scheduler']['parameters']['label'] = 'different'
+    with pytest.raises(ValueError, match='one compatible group'):
+        create_workers(configs)
+
+
+def test_pairing_validation_and_default_serialization():
+    assert 'pairing' not in DispatchConfig().to_dict()
+    assert DispatchConfig(pairing='zip').to_dict()['pairing'] == 'zip'
+    for value in ['invalid', None, True]:
+        with pytest.raises(ValueError, match='pairing'):
+            DispatchConfig(pairing=value)
+    with pytest.raises(ValueError, match='separate workdirs'):
+        DispatchConfig(pairing='zip', share_workdir=True)
+
+
+def test_historical_pairwise_saved_jobs_preserve_fingerprints(tmp_path):
+    from gdpx.execution.fingerprint import payload_digest
+    cfg = swept_config()
+    cfg['dispatch']['pairing'] = 'pairwise'
+    plan = prepare_compute(cfg, [atoms() for _ in range(4)], tmp_path)
+    worker = create_runtime_workers(plan.config)[0]
+    assert worker.runtime.config.dispatch.pairing == 'zip'
+    assert all(item['dispatch']['pairing'] == 'pairwise' for item in worker.as_dict())
+    worker.directory = tmp_path
+    for job in worker.metadata.inputs.read()['jobs'].values():
+        restored = create_worker(job['input']['runtime'], directory=tmp_path)
+        assert payload_digest(restored.as_dict()) == payload_digest(job['input']['runtime'])
+    submit_compute(plan)
+    assert collect_compute(plan).number_of_trajectories == 4
+    assert prepare_compute(cfg, [atoms() for _ in range(4)], tmp_path).plan_id == plan.plan_id
+    assert DispatchConfig(pairing='cartesian').pairing == 'product'
+    assert DispatchConfig(pairing='cartesian').to_dict() == DispatchConfig(pairing='product').to_dict()
+
+
+def test_zip_and_legacy_alias_can_share_worker():
+    cfg = swept_config()
+    cfg['dispatch']['pairing'] = 'pairwise'
+    variants = create_runtime_workers(cfg)[0].as_dict()
+    variants[1]['dispatch']['pairing'] = 'zip'
+    worker = create_workers(variants)[0]
+    assert len(worker.drivers) == 4
+    assert [c['dispatch']['pairing'] for c in worker.as_dict()] == ['pairwise','zip','pairwise','pairwise']

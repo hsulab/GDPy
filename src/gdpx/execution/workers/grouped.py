@@ -22,7 +22,7 @@ class GroupedDriverWorker(DriverBasedWorker):
         for field in ("potential", "modifiers", "scheduler"):
             if getattr(runtime.config, field) != getattr(first.config, field):
                 return False
-        dispatches = [item.config.dispatch.to_dict() for item in (first, runtime)]
+        dispatches = [{**item.config.dispatch.to_dict(), "pairing": item.config.dispatch.pairing} for item in (first, runtime)]
         for dispatch in dispatches:
             dispatch.pop("group_variants", None)  # Historical manifests only.
         return (
@@ -45,7 +45,7 @@ class GroupedDriverWorker(DriverBasedWorker):
             for field in ("potential", "modifiers", "scheduler"):
                 if getattr(runtime.config, field) != getattr(first.config, field):
                     raise ValueError(f"Grouped variants must have identical {field} configurations.")
-            policies = [item.config.dispatch.to_dict() for item in (first, runtime)]
+            policies = [{**item.config.dispatch.to_dict(), "pairing": item.config.dispatch.pairing} for item in (first, runtime)]
             for policy in policies:
                 policy.pop("group_variants", None)
             if policies[0] != policies[1]:
@@ -72,6 +72,11 @@ class GroupedDriverWorker(DriverBasedWorker):
         return all(self._implicit(runtime) for runtime in self.runtimes)
 
     def _make_task_plan(self, num_structures):
+        if self.runtime.config.dispatch.pairing == "zip":
+            if num_structures != len(self._drivers):
+                raise ValueError("Zip mapping requires equal numbers of runtimes and structures "
+                                 f"({len(self._drivers)} runtimes, {num_structures} structures).")
+            return [(i, i) for i in range(num_structures)]
         # Keep all variants of one structure together and preserve driver lookup
         # from cand{index} in the shared result reader.
         return [(di, si) for si in range(num_structures) for di in range(len(self._drivers))]
@@ -89,9 +94,12 @@ class GroupedDriverWorker(DriverBasedWorker):
         dispatch = super().as_dict()["dispatch"]
         configs = [runtime.config.to_dict() for runtime in self.runtimes]
         for config in configs:
+            pairing = config["dispatch"].get("pairing")
             legacy_flag = config["dispatch"].get("group_variants")
             config["dispatch"] = copy.deepcopy(dispatch)
             config["dispatch"].pop("group_variants", None)
+            if pairing is not None:
+                config["dispatch"]["pairing"] = pairing
             if legacy_flag is not None:
                 config["dispatch"]["group_variants"] = legacy_flag
         return configs

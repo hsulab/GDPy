@@ -31,7 +31,7 @@ from gdpx.execution.workers.metadata import WorkerMetadata
 def _logical_trajectories(worker, trajectories):
     """Restore the variant axis independently of physical batch workers."""
     runtimes = getattr(worker, "runtimes", ())
-    if len(runtimes) <= 1:
+    if worker.runtime.config.dispatch.pairing == "zip" or len(runtimes) <= 1:
         return [trajectories]
     count = len(runtimes)
     if len(trajectories) % count:
@@ -40,7 +40,8 @@ def _logical_trajectories(worker, trajectories):
 
 
 def _logical_runtime_count(workers):
-    return sum(len(getattr(worker, "runtimes", ())) or 1 for worker in workers)
+    return sum(1 if worker.runtime.config.dispatch.pairing == "zip" else
+               (len(getattr(worker, "runtimes", ())) or 1) for worker in workers)
 
 
 def extract_results_from_workers(

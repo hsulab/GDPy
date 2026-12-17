@@ -409,6 +409,8 @@ class DispatchConfig:
 
     worker: Literal["batch", "single"] = "batch"
     batch_size: int = 1
+    pairing: Literal["product", "zip"] = "product"
+    _legacy_pairing: Optional[str] = field(default=None, init=False, repr=False, compare=False)
     share_workdir: bool = False
     retain_info: bool = False
     # Preserve old job fingerprints when reading manifests written before
@@ -416,6 +418,14 @@ class DispatchConfig:
     _legacy_group_variants: bool = field(default=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        if self.pairing in ("cartesian", "pairwise"):
+            # Preserve historical serialized inputs so saved job hashes remain valid.
+            object.__setattr__(self, "_legacy_pairing", self.pairing)
+            object.__setattr__(self, "pairing", "zip" if self.pairing == "pairwise" else "product")
+        if self.pairing not in ("product", "zip"):
+            raise ProviderConfigurationError("dispatch.pairing must be product or zip.")
+        if self.pairing == "zip" and (self.worker != "batch" or self.share_workdir):
+            raise ProviderConfigurationError("Zip mapping requires worker=batch and separate workdirs.")
         if self.worker not in ("batch", "single"):
             raise ProviderConfigurationError(
                 f"Unknown dispatch worker {self.worker!r}; expected 'batch' or 'single'."
@@ -440,7 +450,7 @@ class DispatchConfig:
         if not isinstance(value, Mapping):
             raise ProviderConfigurationError("Dispatch configuration must be a mapping.")
         data = copy.deepcopy(dict(value))
-        allowed = {"worker", "batch_size", "share_workdir", "retain_info", "group_variants"}
+        allowed = {"worker", "batch_size", "share_workdir", "retain_info", "group_variants", "pairing"}
         unknown = set(data) - allowed
         if unknown:
             raise ProviderConfigurationError(
@@ -460,6 +470,8 @@ class DispatchConfig:
             "share_workdir": self.share_workdir,
             "retain_info": self.retain_info,
         }
+        if self.pairing != "product":
+            data["pairing"] = self._legacy_pairing or self.pairing
         if self._legacy_group_variants:
             data["group_variants"] = True
         return data

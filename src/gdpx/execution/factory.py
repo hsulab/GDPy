@@ -49,6 +49,10 @@ def create_worker(
     share_workdir = dispatch.share_workdir
     retain_info = dispatch.retain_info
 
+    if dispatch.pairing == "zip":
+        from gdpx.execution.driver import BaseDriver
+        if not isinstance(runtime.executor, BaseDriver):
+            raise ValueError("Zip mapping supports driver executors only.")
     if isinstance(runtime.executor, SingleStructureExecutor):
         if runtime.config.executor.provider == "native" and runtime.config.executor.method in {
             "monte_carlo", "biased_monte_carlo", "hybrid_monte_carlo", "hybrid_biased_monte_carlo"
@@ -106,6 +110,10 @@ def create_workers(
                 break
         else:
             groups.append([runtime])
+    if any(runtime.config.dispatch.pairing == "zip" for runtime in runtimes):
+        if len(groups) != 1 or any(runtime.config.dispatch.pairing != "zip" for runtime in runtimes):
+            raise ValueError("Zip mapping requires one compatible group of runtimes, "
+                             "all with dispatch.pairing=zip.")
     return [
         create_worker(
             group[0] if len(group) == 1 else group,

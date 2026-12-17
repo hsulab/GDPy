@@ -88,3 +88,19 @@ def test_single_variant_reduces_but_merge_is_explicit(tmp_path):
     assert merged.shape == (8, 1)
     single = convert_results_to_structures(AtomsNDArray([raw]), None, None)
     assert single.shape == (8, 1)
+
+
+def test_zip_compute_preserves_structure_axis(tmp_path):
+    settings = config()
+    settings['dispatch']['pairing'] = 'zip'
+    worker = create_runtime_workers(settings)[0]
+    frames = [Atoms('Cu2', positions=[[0, 0, 0], [2.5 + i * .1, 0, 0]],
+                    cell=[8, 8, 8], pbc=True) for i in range(4)]
+    runtimes = worker.runtimes
+    node = compute(Variable(runtimes), structures=Variable(frames),
+                   use_archive=False, directory=tmp_path / 'md')
+    result = node.forward(frames, runtimes)
+    assert result.shape == (4, 3)
+    for i in range(4):
+        np.testing.assert_allclose(result[i][0].positions, frames[i].positions)
+        assert result[i][0].get_temperature() == pytest.approx(400 + i * 100, rel=1e-5)

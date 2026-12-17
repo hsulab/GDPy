@@ -416,6 +416,9 @@ class DriverBasedWorker(CatalogWorker):
         The length of the returned list is the total number of tasks.
         Each task is a single (driver, structure) computation.
         """
+        if self.runtime.config.dispatch.pairing == "zip" and num_structures != 1:
+            raise ValueError("Zip mapping requires equal numbers of runtimes and structures "
+                             f"(1 runtime, {num_structures} structures).")
         return [(0, index) for index in range(num_structures)]
 
     # ------------------------------------------------------------------
@@ -1162,6 +1165,8 @@ class DriverBasedWorker(CatalogWorker):
             "share_workdir": self._share_wdir,
             "retain_info": self._retain_info,
         }
+        if self.runtime.config.dispatch.pairing != "product":
+            worker_params["dispatch"]["pairing"] = self.runtime.config.dispatch.to_dict()["pairing"]
         if self.runtime.config.dispatch.to_dict().get("group_variants"):
             worker_params["dispatch"]["group_variants"] = True
         return copy.deepcopy(worker_params)
