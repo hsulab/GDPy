@@ -101,7 +101,7 @@ Allegro now defaults to direct ASE inference for that executor. Remove a redunda
 ## interface selection
 
 Both `backend: ase` and `backend: lammps` accept
-`potential.parameters.interface: default | legacy | symmetrix` (default: `default`).
+`potential.interface: default | legacy | symmetrix` (default: `default`).
 The former `lammps_interface` parameter remains unsupported.
 
 | Interface | ASE | LAMMPS |
@@ -132,8 +132,8 @@ For example:
 potential:
   provider: nequip
   backend: ase
+  interface: legacy
   parameters:
-    interface: legacy
     model: ./deployed_model.pth
     type_list: [H, O]
 executor:
@@ -153,8 +153,8 @@ as the runtime. Both Symmetrix backends require an exported `.json` file.
 potential:
   provider: nequip
   backend: ase
+  interface: symmetrix
   parameters:
-    interface: symmetrix
     model: ./nequip.json
     type_list: [H, O]
     precision: float32

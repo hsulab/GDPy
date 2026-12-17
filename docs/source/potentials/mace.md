@@ -86,8 +86,8 @@ symmetrix_extract_mace --model mace.model --atomic-numbers 1 8 --output mace.jso
 potential:
   provider: mace
   backend: lammps
+  interface: symmetrix
   parameters:
-    interface: symmetrix
     model: ./mace.json
     type_list: [H, O]
     precision: float64
@@ -167,7 +167,7 @@ than compiled OMAT-0 Medium.
 ## interface selection
 
 Both `backend: ase` and `backend: lammps` accept
-`potential.parameters.interface: default | symmetrix` (default: `default`).
+`potential.interface: default | symmetrix` (default: `default`).
 The former `lammps_interface` parameter has been removed and raises a migration
 error. Replace its value `mace` with `interface: default`, or
 `symmetrix` with `interface: symmetrix`.
@@ -179,8 +179,8 @@ as the runtime. Both Symmetrix backends require an exported `.json` file.
 potential:
   provider: mace
   backend: ase
+  interface: symmetrix
   parameters:
-    interface: symmetrix
     model: ./mace.json
     type_list: [H, O]
     precision: float32

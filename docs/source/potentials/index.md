@@ -15,6 +15,26 @@ potential:
     model: ./graph.pb
 ```
 
+## backend and interface
+
+`backend` and `interface` are potential-level selectors alongside `provider`.
+`parameters` contains model and calculator settings:
+
+```yaml
+potential:
+  provider: nequip
+  backend: lammps
+  interface: symmetrix
+  parameters:
+    model: ./nequip.json
+    type_list: [H, O]
+```
+
+The backend selects the execution integration, while the interface selects an
+implementation within that backend. Omitting `interface` selects `default`.
+MACE supports `default` and `symmetrix`; NequIP also supports `legacy`.
+See each provider page for supported backends, interfaces, and model formats.
+
 ## materialization
 
 During runtime resolution, the potential provider materializes the interface
